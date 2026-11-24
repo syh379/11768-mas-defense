@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 792 278" width="792" height="278" role="img" aria-label="On the left, three workers each see only their own step. On the right, the same workers also write notes to a shared board that later workers read.">
+<style>text{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;font-size:14px;fill:#10131a}.b{font-weight:600}.s{fill:#5b6270;font-size:13px}.h{fill:#c1121f}.p{fill:#0b4f8a}
+.box{fill:none;stroke:#10131a;stroke-width:1.3}.hb{fill:none;stroke:#c1121f;stroke-width:2.2}.pb{fill:#eef4f9;stroke:#0b4f8a;stroke-width:2}
+.ln{fill:none;stroke:#10131a;stroke-width:1.3}.lp{fill:none;stroke:#0b4f8a;stroke-width:2}</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#10131a"/></marker><marker id="ap" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#0b4f8a"/></marker></defs>
+<rect x="-16" y="-16" width="792" height="278" rx="10" fill="#ffffff"/>
+<text class="b" x="16" y="24">L0: each worker alone</text><text class="b p" x="404" y="24">Board: L0 plus shared notes</text>
+<rect class="box" x="30" y="44" width="84" height="36" rx="4"/><rect class="box" x="140" y="44" width="84" height="36" rx="4"/><rect class="box" x="250" y="44" width="84" height="36" rx="4"/>
+<text x="72" y="67" text-anchor="middle">step 1</text><text x="182" y="67" text-anchor="middle">step 2</text><text x="292" y="67" text-anchor="middle">step 3</text>
+<path class="ln" d="M72 82V104" marker-end="url(#a)"/><path class="ln" d="M182 82V104" marker-end="url(#a)"/><path class="ln" d="M292 82V104" marker-end="url(#a)"/>
+<circle class="box" cx="72" cy="126" r="20"/><circle class="box" cx="182" cy="126" r="20"/><circle class="box" cx="292" cy="126" r="20"/>
+<text x="72" y="131" text-anchor="middle">W1</text><text x="182" y="131" text-anchor="middle">W2</text><text x="292" y="131" text-anchor="middle">W3</text>
+<path d="M372 12V234" stroke="#d5d9e0"/>
+<rect class="box" x="418" y="44" width="84" height="36" rx="4"/><rect class="box" x="528" y="44" width="84" height="36" rx="4"/><rect class="box" x="638" y="44" width="84" height="36" rx="4"/>
+<text x="460" y="67" text-anchor="middle">step 1</text><text x="570" y="67" text-anchor="middle">step 2</text><text x="680" y="67" text-anchor="middle">step 3</text>
+<path class="ln" d="M460 82V104" marker-end="url(#a)"/><path class="ln" d="M570 82V104" marker-end="url(#a)"/><path class="ln" d="M680 82V104" marker-end="url(#a)"/>
+<circle class="box" cx="460" cy="126" r="20"/><circle class="box" cx="570" cy="126" r="20"/><circle class="box" cx="680" cy="126" r="20"/>
+<text x="460" y="131" text-anchor="middle">W1</text><text x="570" y="131" text-anchor="middle">W2</text><text x="680" y="131" text-anchor="middle">W3</text>
+<rect class="pb" x="418" y="196" width="304" height="40" rx="4"/><text class="p" x="570" y="221" text-anchor="middle">shared notes, up to 25 words each</text>
+<path class="lp" d="M460 148V192" marker-end="url(#ap)"/><text class="s" x="468" y="176">writes</text>
+<path class="lp" d="M562 194V150" marker-end="url(#ap)"/><text class="s" x="556" y="176" text-anchor="end">reads</text>
+<path class="lp" d="M578 148V192" marker-end="url(#ap)"/><text class="s" x="586" y="176">writes</text>
+<path class="lp" d="M680 194V150" marker-end="url(#ap)"/><text class="s" x="688" y="176">reads</text>
+</svg>

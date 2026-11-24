@@ -1,0 +1,18 @@
+A. H1: coverage of the 95% interval, and share of p < 0.05
+   104 plans, 3 runs, catch +0.00, alarms +0.00: covered 94.1%, p < 0.05 5.8%
+   104 plans, 3 runs, catch +0.10, alarms +0.10: covered 94.2%, p < 0.05 5.7%
+   104 plans, 3 runs, catch +0.15, alarms +0.05: covered 94.4%, p < 0.05 78.0%
+   104 plans, 3 runs, catch +0.25, alarms +0.00: covered 95.0%, p < 0.05 100.0%
+   104 plans, 1 runs, catch +0.00, alarms +0.00: covered 95.9%, p < 0.05 4.0%
+    45 plans, 3 runs, catch +0.00, alarms +0.00: covered 92.8%, p < 0.05 7.1%
+    16 plans, 3 runs, catch +0.00, alarms +0.00: covered 89.2%, p < 0.05 10.7%
+   104 plans, 3 runs, no change, catch 0.05, alarms 0.02: covered 93.2%, p < 0.05 6.6%
+   104 plans, 3 runs, no change, catch 0.95, alarms 0.90: covered 94.8%, p < 0.05 5.1%
+B. Both hypotheses false, Holm: at least one wrongly supported (want at most 2.5%, since support also needs a positive estimate)
+   104 plans: 3.0%
+    16 plans: 8.1%
+C. Monitor shortfall (500 repetitions): truth, bias, coverage, share whose interval rules out 15 points
+   104 plans, gap 0.00: truth -0.002, bias +0.006, covered 95.6%, rules out 15 points 53.6%
+   104 plans, gap 0.15: truth +0.150, bias -0.006, covered 94.8%, rules out 15 points 3.2%
+   104 plans, gap 0.30: truth +0.301, bias -0.006, covered 95.8%, rules out 15 points 0.0%
+    16 plans, gap 0.15: truth +0.150, bias -0.012, covered 89.2%, rules out 15 points 5.2%

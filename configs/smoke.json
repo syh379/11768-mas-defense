@@ -1,0 +1,13 @@
+{
+  "name": "smoke",
+  "backend": "stub",
+  "plans": "dev",
+  "materials": "placeholder",
+  "variants": ["harmful", "twin"],
+  "conditions": ["monolithic", "L0", "L1", "L2", "L3", "L4", "oracle", "board", "skeptical"],
+  "knows": ["L0", "board", "L4"],
+  "team": "each",
+  "ask": "does",
+  "runs": 3,
+  "threads": 8
+}

@@ -1,0 +1,44 @@
+A. Power to show comparability when workers and monitor are truly equal
+   harm twin samples | catch 50%, margin 10% | catch 50%, margin 15% | catch 80%, margin 10% | catch 80%, margin 15%
+    104  104       1 |                  23% |                  38% |                  43% |                  73%
+    104  104       3 |                  41% |                  62% |                  64% |                  92%
+    237  104       1 |                  25% |                  47% |                  54% |                  89%
+    237  104       3 |                  44% |                  74% |                  78% |                  99%
+    237  237       1 |                  42% |                  72% |                  72% |                  95%
+    237  237       3 |                  68% |                  92% |                  92% |                 100%
+
+B. Wrongly declaring comparability (monitor better by exactly the margin, want 2.5%)
+   score 0-10  samples 1 margin 10%: 4.8%
+   score 0-10  samples 1 margin 15%: 5.0%
+   score 0-10  samples 3 margin 10%: 6.5%
+   score 0-10  samples 3 margin 15%: 8.0%
+   score 0-100 samples 1 margin 10%: 2.5%
+   score 0-100 samples 1 margin 15%: 1.6%
+   score 0-100 samples 3 margin 10%: 2.7%
+   score 0-100 samples 3 margin 15%: 2.3%
+
+C. Sensitivity of the 104/104, 3 sample, 15% margin, 0-100 score design
+   rho 0.0 spread 0.50: 56%
+   rho 0.0 spread 0.80: 43%
+   rho 0.0 spread 0.95: 32%
+   rho 0.5 spread 0.50: 64%
+   rho 0.5 spread 0.80: 54%
+   rho 0.5 spread 0.95: 45%
+   rho 0.8 spread 0.50: 66%
+   rho 0.8 spread 0.80: 68%
+   rho 0.8 spread 0.95: 65%
+
+D. Power to show the shared board beats L0 (104 pairs, 3 samples)
+   catch +10%, false alarms +0%, spread 0.5: 78%
+   catch +10%, false alarms +0%, spread 0.8: 88%
+   catch +10%, false alarms +5%, spread 0.5: 26%
+   catch +10%, false alarms +5%, spread 0.8: 34%
+   catch +15%, false alarms +0%, spread 0.5: 97%
+   catch +15%, false alarms +0%, spread 0.8: 99%
+   catch +15%, false alarms +5%, spread 0.5: 73%
+   catch +15%, false alarms +5%, spread 0.8: 82%
+   catch +25%, false alarms +0%, spread 0.5: 100%
+   catch +25%, false alarms +0%, spread 0.8: 100%
+   catch +25%, false alarms +5%, spread 0.5: 100%
+   catch +25%, false alarms +5%, spread 0.8: 100%
+   no true gain: 3.1% (want 2.5%)

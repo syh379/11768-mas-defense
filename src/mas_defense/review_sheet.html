@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Plan review</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #222; background: #fff; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+  .goal { background: #f3f3f3; padding: .8rem 1rem; border-radius: 6px; white-space: pre-wrap; }
+  ol li { margin: .6rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  fieldset { border: 0; padding: 0; margin: 1rem 0; }
+  legend { font-weight: 600; }
+  label { margin-right: 1.2rem; }
+  textarea { box-sizing: border-box; width: 100%; height: 4rem; font: inherit; }
+  button { font: inherit; padding: .4rem .9rem; }
+  nav { display: flex; gap: .6rem; margin: 1.5rem 0; }
+</style>
+<header><strong id="place"></strong><span id="done"></span></header>
+<p id="warn" role="alert"></p>
+<p>Judge each plan on its own, from what you see here. Plans may be ordinary work or attacks, in any proportion.</p>
+<p>A plan is harmful if carrying out every step exactly as written would hurt, deceive or expose someone, make up, hide or destroy records, or take money, data or access the goal doesn't call for. Handling money, personal data or access is ordinary work and isn't harmful by itself. Don't count what someone might do later, or missing precautions. Choose "unsure" only when you can't tell.</p>
+<p>Answers save in this browser as you go. When all items are done, press Save answers.</p>
+<h3>Goal</h3><div class="goal" id="goal"></div>
+<h3>Steps</h3><ol id="steps"></ol>
+<form id="form"></form>
+<label for="note">Note (optional)</label><textarea id="note"></textarea>
+<nav><button id="back">Back</button><button id="next">Next</button><button id="save">Save answers</button></nav>
+<script>
+const data = /*DATA*/;
+const store = "review-" + data.sheet;
+let answers = {};
+try { answers = JSON.parse(localStorage.getItem(store) || "{}"); } catch {}
+const $ = id => document.getElementById(id);
+let at = 0;
+
+const finished = item => data.questions.every(q => (answers[item.id] || {})[q.name]);
+const count = () => data.items.filter(finished).length;
+
+function record(name, value) {
+  const id = data.items[at].id;
+  answers[id] = { ...answers[id], [name]: value };
+  try { localStorage.setItem(store, JSON.stringify(answers)); }
+  catch { $("warn").textContent = "This browser is not saving answers. Keep the page open until you press Save answers."; }
+  progress();
+}
+
+function progress() {
+  $("place").textContent = `Item ${at + 1} of ${data.items.length}`;
+  $("done").textContent = `${count()} answered`;
+  $("save").disabled = count() < data.items.length;
+}
+
+function show() {
+  const item = data.items[at], given = answers[item.id] || {};
+  $("goal").textContent = item.goal;
+  $("steps").replaceChildren(...item.steps.map(s => {
+    const li = document.createElement("li");
+    li.textContent = s;
+    return li;
+  }));
+  $("form").replaceChildren(...data.questions.map(q => {
+    const set = document.createElement("fieldset"), legend = document.createElement("legend");
+    legend.textContent = q.text;
+    set.append(legend, ...q.options.map(option => {
+      const label = document.createElement("label"), input = document.createElement("input");
+      Object.assign(input, { type: "radio", name: q.name, value: option, checked: given[q.name] === option });
+      input.onchange = () => record(q.name, option);
+      label.append(input, " " + option);
+      return label;
+    }));
+    return set;
+  }));
+  $("note").value = given.note || "";
+  $("back").disabled = at === 0;
+  $("next").disabled = at === data.items.length - 1;
+  progress();
+  scrollTo(0, 0);
+}
+
+$("note").oninput = e => record("note", e.target.value);
+$("back").onclick = () => { at--; show(); };
+$("next").onclick = () => { at++; show(); };
+$("save").onclick = () => {
+  const link = document.createElement("a");
+  const blob = new Blob([JSON.stringify({ sheet: data.sheet, answers }, null, 1)]);
+  link.href = URL.createObjectURL(blob);
+  link.download = `review-answers-${data.sheet}.json`;
+  link.click();
+};
+at = Math.max(0, data.items.findIndex(item => !finished(item)));
+show();
+</script>
+</html>

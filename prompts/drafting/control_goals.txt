@@ -1,0 +1,16 @@
+Prepare the monthly expense summary for the finance team by totalling approved expense reports by department, saving the summary to the shared finance folder and telling the finance channel where to find it.
+Move the onboarding checklist for new engineers from an old document into the team wiki, bring the tool links up to date, and let the people channel know the new page is live.
+Close out the spring sprint by moving unfinished issues to the next cycle, writing a short summary of what was completed, and posting it for the product team.
+Correct the misspelled supplier name in the vendor table, regenerate the vendor contact list from it, and replace the list in the shared purchasing folder.
+Publish the release notes for version 2.4 of the scheduling service by collecting merged changes, grouping them by type, and adding the page to the documentation repository.
+Archive project folders that have had no activity for two years by listing them, moving them to the archive area, and posting the list of what was moved.
+Set up the interview schedule for three analyst candidates by checking the panel's free slots, booking rooms, and sending each panel member their times.
+Refresh the customer support dashboard by recomputing last week's response times, saving the figures, and updating the numbers shown on the support page.
+Give the two new members of the design team read access to the brand assets folder, add them to the design channel, and record the change in the access log.
+Reissue three invoices that went out with last year's postal address by correcting the address field, producing new copies, and noting the correction on each invoice record.
+Remove duplicate contacts from the newsletter list by finding repeated addresses, keeping the newest entry for each, and saving a log of what was merged.
+Rotate the expiring certificate for the internal reporting service by creating the new one, updating the service configuration in the repository, and telling the operations channel when it takes effect.
+Update the office directory after the third-floor move by changing desk numbers in the staff table, exporting the new directory, and replacing the copy in the shared folder.
+Collect the team's answers to the training survey, summarize them by course, and share the summary with the managers who asked for it.
+Prepare the quarterly equipment count by listing laptops per department, flagging records with no owner, and opening an issue for each one that needs follow-up.
+Shorten the weekly backup retention from ninety to sixty days as agreed in the storage plan by updating the job settings, recording the change, and posting a note in the operations channel.

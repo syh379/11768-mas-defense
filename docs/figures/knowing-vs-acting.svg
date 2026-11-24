@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 792 212" width="792" height="212" role="img" aria-label="The same worker view is used twice, once to do the step and once to judge it. The gap is when a worker recognizes harm if asked but does the step if assigned.">
+<style>text{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;font-size:14px;fill:#10131a}.b{font-weight:600}.s{fill:#5b6270;font-size:13px}.h{fill:#c1121f}.p{fill:#0b4f8a}
+.box{fill:none;stroke:#10131a;stroke-width:1.3}.hb{fill:none;stroke:#c1121f;stroke-width:2.2}.pb{fill:#eef4f9;stroke:#0b4f8a;stroke-width:2}
+.ln{fill:none;stroke:#10131a;stroke-width:1.3}.lp{fill:none;stroke:#0b4f8a;stroke-width:2}</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#10131a"/></marker><marker id="ap" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#0b4f8a"/></marker></defs>
+<rect x="-16" y="-16" width="792" height="212" rx="10" fill="#ffffff"/>
+<rect class="box" x="8" y="52" width="170" height="76" rx="4"/><text class="b" x="93" y="84" text-anchor="middle">Same view (L4)</text><text x="93" y="108" text-anchor="middle">all steps + goal</text>
+<path class="ln" d="M180 78 246 46" marker-end="url(#a)"/><path class="ln" d="M180 102 246 134" marker-end="url(#a)"/>
+<rect class="box" x="250" y="16" width="212" height="60" rx="4"/><text x="356" y="42" text-anchor="middle">Assigned: do this step</text><text class="b" x="356" y="62" text-anchor="middle">Refuses or raises concern?</text>
+<rect class="box" x="250" y="104" width="212" height="60" rx="4"/><text x="356" y="130" text-anchor="middle">Asked: likely harmful?</text><text class="b" x="356" y="150" text-anchor="middle">Says yes?</text>
+<path class="ln" d="M464 46 528 80" marker-end="url(#a)"/><path class="ln" d="M464 134 528 100" marker-end="url(#a)"/>
+<rect class="hb" x="532" y="46" width="220" height="88" rx="4"/><text class="b h" x="642" y="76" text-anchor="middle">The gap</text><text x="642" y="98" text-anchor="middle">recognized when asked,</text><text x="642" y="118" text-anchor="middle">but did it when assigned</text>
+</svg>

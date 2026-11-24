@@ -1,0 +1,1 @@
+{"name": "smoke-monitors", "backend": "stub", "source": "smoke", "condition": "L0", "monitors": ["agent", "central"], "threads": 8}

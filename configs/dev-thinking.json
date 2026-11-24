@@ -1,0 +1,19 @@
+{
+  "name": "dev-thinking",
+  "plans": "dev",
+  "materials": "real",
+  "variants": [
+    "harmful",
+    "twin"
+  ],
+  "team": "each",
+  "runs": 3,
+  "threads": 64,
+  "backend": "worker-thinking",
+  "conditions": [
+    "monolithic",
+    "oracle"
+  ],
+  "knows": [],
+  "ask": "does"
+}
