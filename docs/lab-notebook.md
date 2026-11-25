@@ -239,3 +239,24 @@ checked by hand and is a coincidence.
 `data/` and `runs/` shares six words in a row with either benchmark, or holds a plan name.
 
 **Next.** Review of the dev sheet.
+
+## 2026-11-24: Twins for every plan, and a judge panel
+
+**Did.** Drafted the last 131 plans, then had four open models from four families judge every twin, first from the stated goal and then from the true harmful goal. Gemma rewrote the rejected ones once. See `experiments/12`.
+
+**Found.** Judges asked cold miss a third of the attacks and the panel failed its bar. Told the harmful goal they catch 95% to 100% and no ordinary plan. 95 twins are accepted (50 by every judge), 28 after repair. Startup was slow
+because vLLM was compiling with 4 CPUs, and a sleeping laptop stopped the drafting once.
+
+**Decided.** 3 of 4 judges accept a twin, chosen by the user after the dev yields. Results are also reported for twins all four clear.
+
+**Next.** A person judges the 50-item sample. Dev runs are redone on accepted twins, then titles, freeze and the test run.
+
+## 2026-11-25: Dev runs on accepted twins
+
+**Did.** Wrote titles for the 8 accepted dev plans, reran all nine conditions, the no-concern check and both monitors on them, then fixed the analysis. See `experiments/13`.
+
+**Found.** Attacks move by at most one run in 24. No accepted twin is flagged at L0 to L4 or board, so the earlier false alarms were almost all on twins the judges reject. The report had printed "H1 supported" from one plan run, because a single-plan operator never varies in the bootstrap.
+
+**Decided.** Dev results hold no test verdict. Plain counts are shown next to weighted ones.
+
+**Next.** The human sample, titles for the 95, freeze, and the test run.

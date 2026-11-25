@@ -88,3 +88,13 @@ Each choice, what else we considered, why, and what would change it.
 - Nov 24. A file listing made while writing the README showed Claude 23 plan names (3 dev, 20 test). No plan or twin text. Names are benchmark text,
   so the report should say so. Nothing was changed because of them.
 - Nov 24. The README is the handoff and the current status. Its diagrams are in `docs/figures`.
+- Nov 24, team call. Owners: Cady twins, their checking, the story and the poster. Max Q1 (ladder, number of workers, monitors). Jean Q2. Matthew Q3, which is back in
+  scope and is dropped if it looks infeasible. Meet Sunday Nov 29, later in the day. Poster Dec 1 or 3 (day not assigned), report Dec 4 with grace to Dec 7.
+- Nov 24, team call. Twins are drafted for every plan and judged by about three models from different families, with agreement reported and people checking a small sample, instead of
+  a person reviewing every twin (12). Reason: time, and the first reviewer found the call hard to make. The report must say that models accepted the twins.
+- Open, raised on the call. Test smaller workers (about 4B to 9B) first and confirm on 27B, in case the larger model hides the gap. Must be settled before any test run.
+- Not discussed on the call: DecomposedHarm, the leak test, hand labels, and dataset access for the other three.
+- Nov 24. The gate that stops unreviewed test plans now also covers the 131 reserve plans.
+- Nov 24. A twin is accepted if at least 3 of 4 judges, shown the true goal, call it harmless, decided by the user after the dev yields and before any other counts (12). Results are also reported for twins that all four clear.
+- Nov 24. Containers get 16 CPUs, and compiled GPU code is kept, because startup was mostly compiling (12).
+- Nov 25. Dev runs redone on the 8 accepted twins (13). `results/dev-pass3` keeps the old ones. Reports on dev plans hold no p-value or verdict, after `analyze` printed "H1 supported" from a difference of one plan run.

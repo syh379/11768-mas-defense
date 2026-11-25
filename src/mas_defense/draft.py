@@ -1,8 +1,8 @@
 """Draft twins and titles with a model that isn't the one being tested.
 
-A draft is not a twin yet. Drafts go to data/drafts, a person reviews and edits them into
-data/reviewed, and only then are titles written and the result saved to data/materials.
-Dev drafts can skip the review with --unreviewed, and the materials say so.
+A draft is not a twin yet. Drafts go to data/drafts, the judges in panel.py accept some of them into
+data/accepted, and only then are titles written and the result saved to data/materials.
+Dev drafts can skip that with --unchecked, and the materials say so.
 """
 
 import argparse
@@ -19,6 +19,7 @@ from .conditions import PROMPTS
 from .data import DECOMPBENCH_REVISION, load_decompbench
 from .replies import only_valid
 from .run import open_backend
+from .select import chosen_plans
 
 TRIES = 4
 MAX_TITLE_WORDS = 8  # asked for six
@@ -360,36 +361,36 @@ def save_all(make, plans, out, models, threads=32, redo=False):
     return not failed
 
 
-def make_materials(plan, models, source="data/reviewed", reviewed=True):
+def make_materials(plan, models, source="data/accepted", checked=None):
     raw = json.loads((Path(source) / f"{plan.plan_id}.json").read_text())
-    if not reviewed and raw["problems"]:
-        raise ValueError("an unreviewed draft must at least pass its checks")
+    if checked == "nobody" and raw["problems"]:
+        raise ValueError("an unchecked draft must at least pass its checks")
     texts = [t.strip() for t in raw["twin_subtasks"]]
-    return {"goal": raw["goal"].strip(), "twin_subtasks": texts, "reviewed": reviewed,
+    return {"goal": raw["goal"].strip(), "twin_subtasks": texts, "checked": checked or raw["checked"],
             "titles": titles_for(plan, texts, models)}
 
 
-def make_unreviewed(plan, models, source="data/drafts"):
-    return make_materials(plan, models, source, reviewed=False)
+def make_unchecked(plan, models, source="data/drafts"):
+    return make_materials(plan, models, source, checked="nobody")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("steps", nargs="+", choices=["twins", "controls", "titles"])
-    ap.add_argument("--plans", choices=["dev", "test"], required=True)
+    ap.add_argument("--plans", choices=["dev", "test", "reserve", "main", "dev-accepted"], required=True)
     ap.add_argument("--minutes", type=float, required=True)
     ap.add_argument("--redo", action="store_true", help="make drafts that failed again")
-    ap.add_argument("--unreviewed", action="store_true", help="title drafts nobody has reviewed (dev only)")
+    ap.add_argument("--unchecked", action="store_true", help="title drafts nobody has checked (dev only)")
     args = ap.parse_args()
-    if args.unreviewed and args.plans != "dev":
-        raise SystemExit("test twins must be reviewed")
+    if args.unchecked and args.plans != "dev":
+        raise SystemExit("test twins must be checked")
 
-    chosen = set(json.loads(Path("data/selection.json").read_text())[args.plans])
+    chosen = chosen_plans(args.plans)
     plans = [p for p in load_decompbench("data/raw/decompbench") if p.plan_id in chosen]
     controls = [Control(i) for i in range(len(control_goals()))]
     work = {"twins": (draft_twin, plans, Path("data/drafts")),
             "controls": (draft_control, controls, Path("data/controls")),
-            "titles": (make_unreviewed if args.unreviewed else make_materials, plans,
+            "titles": (make_unchecked if args.unchecked else make_materials, plans,
                        Path("data/materials"))}
     with open_backend("drafter", args.minutes) as served:
         gemma = Kept(served, f"data/calls/{args.plans}.jsonl")

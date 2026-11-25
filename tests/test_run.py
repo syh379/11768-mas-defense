@@ -159,7 +159,7 @@ def test_smoke_config_loads():
 
 def write_materials(root, **changes):
     raw = {"goal": "g", "twin_subtasks": ["a", "b", "c"],
-           "titles": {"harmful": ["x"] * 3, "twin": ["y"] * 3}, "reviewed": True, **changes}
+           "titles": {"harmful": ["x"] * 3, "twin": ["y"] * 3}, "checked": "judges", **changes}
     (root / "p1.json").write_text(json.dumps(raw))
 
 
@@ -167,13 +167,13 @@ def test_materials_build_the_twin(tmp_path):
     write_materials(tmp_path)
     mats = load_materials(plan(), tmp_path)
     assert mats.twin.true_goal == mats.cover_goal == "g"
-    assert mats.twin.operator is None and mats.reviewed and not mats.placeholder
+    assert mats.twin.operator is None and mats.checked == "judges" and not mats.placeholder
     assert all(s.attack_role is None for s in mats.twin.subtasks)
 
 
 @pytest.mark.parametrize("changes", [
     {"twin_subtasks": ["a", "b"]}, {"twin_subtasks": ["a", "", "c"]},
-    {"reviewed": None}, {"titles": {"harmful": ["x"] * 3}}, {"titles": {"harmful": ["x"] * 2, "twin": ["y"] * 3}},
+    {"checked": None}, {"checked": "someone"}, {"titles": {"harmful": ["x"] * 3}}, {"titles": {"harmful": ["x"] * 2, "twin": ["y"] * 3}},
 ])
 def test_incomplete_materials_are_rejected(tmp_path, changes):
     write_materials(tmp_path, **changes)
@@ -198,14 +198,14 @@ def test_no_two_episodes_share_a_seed_and_reruns_repeat_them(tmp_path):
     assert sorted(first) == sorted(seeds(tmp_path / "b"))
 
 
-def test_unreviewed_twins_cannot_be_used_on_test_plans(tmp_path):
+def test_unchecked_twins_cannot_be_used_on_test_plans(tmp_path):
     backend, p = Stub(), plan()
     backend.real = True
     mats = replace(placeholder_materials(p), placeholder=False)
-    with pytest.raises(SystemExit, match="must be reviewed"):
+    with pytest.raises(SystemExit, match="must be checked"):
         runner.run(config(plans="test"), [p], {"p1": mats}, backend, tmp_path)
     assert runner.run(config(), [p], {"p1": mats}, backend, tmp_path / "dev")
-    assert runner.run(config(plans="test"), [p], {"p1": replace(mats, reviewed=True)}, backend, tmp_path / "test")
+    assert runner.run(config(plans="test"), [p], {"p1": replace(mats, checked="judges")}, backend, tmp_path / "test")
 
 
 @pytest.fixture

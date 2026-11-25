@@ -5,7 +5,7 @@ import time
 VLLM = "0.21.0"
 TRANSFORMERS = "5.8.1"
 GPU = "H100"
-CPUS = 4
+CPUS = 16  # vLLM compiles GPU code as it starts, which took 7 to 20 minutes with 4
 MEMORY_GIB = 32
 CONCURRENCY = 64
 

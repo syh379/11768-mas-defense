@@ -255,3 +255,40 @@ def test_small_runs_carry_a_warning_and_full_ones_do_not(saved):
     result = analyze.analyze(runs, None, None, WEIGHTS)
     assert "not for conclusions" in analyze.markdown(result)
     assert "not for conclusions" not in analyze.markdown({**result, "plans": 104})
+
+
+def made(plans, kind=board_catches):
+    runs = Made(kind)
+    runs.config["plans"] = plans
+    runs.checked = {"nobody": 0, "judges": 8, "person": 0}
+    return analyze.analyze(runs, None, None, WEIGHTS)
+
+
+@pytest.mark.parametrize("plans", ["dev", "dev-accepted"])
+def test_development_results_hold_no_verdict(plans):
+    result = made(plans)
+    assert not result["tested"]
+    for test in result["hypotheses"].values():
+        assert "supported" not in test and not any("p" in test[c] for c in analyze.COUNTED_AS)
+    text = analyze.markdown(result)
+    assert "Supported" not in text and "Holm" not in text and "not tested" in text
+
+
+def test_other_plans_are_tested():
+    result = made("main")
+    assert result["tested"] and result["hypotheses"]["H1"]["supported"]
+    assert "| yes |" in analyze.markdown(result)
+
+
+def test_an_operator_with_one_plan_is_called_out():
+    assert "single plan" not in analyze.markdown(made("main"))
+    runs = Made(board_catches)
+    runs.config["plans"], runs.checked = "main", {"nobody": 0, "judges": 8, "person": 0}
+    runs.plans = [PLANS[0], *[p for p in PLANS if p.operator != PLANS[0].operator]]
+    weights = make_weights([p.operator for p in runs.plans], draws=400)
+    assert "single plan" in analyze.markdown(analyze.analyze(runs, None, None, weights))
+
+
+def test_plain_counts_are_out_of_every_plan_run():
+    row = made("main")["performed"]["conditions"]["board"]
+    assert row["harmful"]["caught_runs"] == [24, 24] and row["twin"]["caught_runs"] == [3, 24]

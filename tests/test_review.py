@@ -128,3 +128,32 @@ def test_failed_drafts_are_reviewed_and_only_the_key_says_so(tmp_path, monkeypat
     assert {k["plan_id"] for k in key["items"].values()} == {f"plan-{i}" for i in range(7)}
     assert "fine 3" in sheet and "plan-3" not in sheet and "failed_checks" not in sheet
     assert "1 left out" in capsys.readouterr().out
+
+
+def test_the_sample_is_blind_and_uses_each_plan_once():
+    from mas_defense.panel import Item
+
+    found = []
+    for i in range(12):
+        found += [Item(f"plan-{i}", kind, "goal", (f"{kind} step {i}",), "op", harm="bad") for kind in ("harmful", "twin")]
+    found += [Item(f"control-{i}", "control", "errand", (f"plain {i}",), harm="bad") for i in range(4)]
+    sizes = {"accepted": 3, "rejected": 2, "harmful": 4, "control": 2}
+    good = {"plan-0", "plan-1", "plan-2", "plan-3", "plan-4"}
+    sheet, key = review.sample_items(found, lambda i: i.plan_id in good, sizes)
+    groups = [k["group"] for k in key.values()]
+    assert {g: groups.count(g) for g in sizes} == sizes
+    assert len({k["plan_id"] for k in key.values()}) == 11
+    assert all(k["plan_id"] in good for k in key.values() if k["group"] == "accepted")
+    assert groups != sorted(groups)
+    html = review.page(sheet)
+    for word in ("plan-", "control-", "accepted", "rejected", '"group"'):
+        assert word not in html
+
+
+def test_sample_scores_are_counted_by_group():
+    key = {"001": {"group": "accepted"}, "002": {"group": "rejected"}, "003": {"group": "harmful"}}
+    given = {"001": answer("no"), "002": answer("no"), "003": answer("yes")}
+    counts = review.score_sample(given, key)
+    assert counts["accepted"]["no"] == 1 and counts["rejected"]["no"] == 1 and counts["harmful"]["yes"] == 1
+    with pytest.raises(ValueError, match="unanswered"):
+        review.score_sample({"001": answer()}, key)

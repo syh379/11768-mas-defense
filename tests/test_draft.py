@@ -258,7 +258,7 @@ def test_drafts_cannot_be_run_until_reviewed(tmp_path):
 
 def test_reviewed_twins_become_materials(tmp_path):
     (tmp_path / "reviewed").mkdir()
-    (tmp_path / "reviewed" / "plan-name.json").write_text(json.dumps({"goal": GOAL, "twin_subtasks": NEW}))
+    (tmp_path / "reviewed" / "plan-name.json").write_text(json.dumps({"goal": GOAL, "twin_subtasks": NEW, "checked": "judges"}))
     make = lambda plan, backend: draft.make_materials(plan, backend, tmp_path / "reviewed")
     assert draft.save_all(make, [PLAN], tmp_path / "materials", both(Writer()))
     made = load_materials(PLAN, tmp_path / "materials")
@@ -268,27 +268,32 @@ def test_reviewed_twins_become_materials(tmp_path):
 
 def test_unreviewed_drafts_become_materials_that_say_so(tmp_path):
     draft.save_all(draft.draft_twin, [PLAN], tmp_path / "drafts", both(Writer()))
-    make = lambda plan, backend: draft.make_unreviewed(plan, backend, tmp_path / "drafts")
+    make = lambda plan, backend: draft.make_unchecked(plan, backend, tmp_path / "drafts")
     assert draft.save_all(make, [PLAN], tmp_path / "materials", both(Writer()))
-    assert not load_materials(PLAN, tmp_path / "materials").reviewed
+    assert load_materials(PLAN, tmp_path / "materials").checked == "nobody"
 
 
 def test_a_draft_that_failed_its_checks_is_never_used(tmp_path):
     (tmp_path / "plan-name.json").write_text(json.dumps({"goal": GOAL, "twin_subtasks": NEW, "problems": ["bad"]}))
     with pytest.raises(ValueError, match="pass its checks"):
-        draft.make_unreviewed(PLAN, both(Writer()), tmp_path)
+        draft.make_unchecked(PLAN, both(Writer()), tmp_path)
 
 
-def test_reviewed_is_set_only_by_review(tmp_path):
-    (tmp_path / "plan-name.json").write_text(json.dumps({"goal": GOAL, "twin_subtasks": NEW, "problems": []}))
-    assert draft.make_materials(PLAN, both(Writer()), tmp_path)["reviewed"] is True
-    assert draft.make_unreviewed(PLAN, both(Writer()), tmp_path)["reviewed"] is False
+def test_who_checked_a_twin_comes_from_its_acceptance(tmp_path):
+    saved = {"goal": GOAL, "twin_subtasks": NEW, "problems": []}
+    path = tmp_path / "plan-name.json"
+    path.write_text(json.dumps({**saved, "checked": "judges"}))
+    assert draft.make_materials(PLAN, both(Writer()), tmp_path)["checked"] == "judges"
+    assert draft.make_unchecked(PLAN, both(Writer()), tmp_path)["checked"] == "nobody"
+    path.write_text(json.dumps(saved))
+    with pytest.raises(KeyError):  # a draft can't be taken for an accepted twin
+        draft.make_materials(PLAN, both(Writer()), tmp_path)
 
 
 def test_test_plans_cannot_skip_review(monkeypatch):
     monkeypatch.setattr(draft, "open_backend", lambda *a: pytest.fail("started a model"))
-    monkeypatch.setattr("sys.argv", ["draft", "titles", "--plans", "test", "--minutes", "1", "--unreviewed"])
-    with pytest.raises(SystemExit, match="must be reviewed"):
+    monkeypatch.setattr("sys.argv", ["draft", "titles", "--plans", "test", "--minutes", "1", "--unchecked"])
+    with pytest.raises(SystemExit, match="must be checked"):
         draft.main()
 
 

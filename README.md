@@ -6,9 +6,9 @@ A malicious planner splits a harmful goal into harmless-looking steps and gives 
 everything can catch this, but many systems have none. We test whether **workers who share short notes** catch these attacks better
 than workers on their own, without raising more false alarms.
 
-> **Status, Nov 24, 2026.** The experiment code is built and has run end to end on Qwen3.5-27B with 16 development plans. All 104 test twins are
-> drafted. **No person has reviewed a twin yet, and no test plan has run, so there is no result on either hypothesis.**
-> Human review of the twins is what blocks us.
+> **Status, Nov 25, 2026.** The experiment code is built and has run end to end on Qwen3.5-27B with 16 development plans. Twins for all 251 eligible plans are
+> drafted and judged. **95 of them were accepted by a panel of four models (50 by all four). No person has reviewed a twin yet, and no test plan has run, so there is no result on
+> either hypothesis.** The dev runs were redone on accepted twins. Next: a small human check, titles, freeze, then the test run.
 
 **New here?** Read [The idea](#the-idea), [What's left](#whats-left) and [Rules nobody should break](#rules-nobody-should-break) first.
 
@@ -17,17 +17,17 @@ than workers on their own, without raising more false alarms.
 | Piece | State |
 |---|---|
 | Benchmark loaded, 16 dev and 104 test plans drawn | Done. Counts match the paper (253 plans, 1,522 steps) |
-| Conditions, workers, monitors, analysis | Done. 391 tests pass |
-| Dev twins (16) | Drafted, 16 pass the automatic checks. **0 reviewed by a person** |
-| Test twins (104) | Drafted, 99 pass the automatic checks. **0 reviewed by a person** |
-| Dev runs on Qwen | Done, all conditions and both monitors. Provisional, because the twins are unreviewed |
+| Conditions, workers, monitors, analysis | Done. 427 tests pass |
+| Twins (251) | Drafted, then judged by four models shown the true harmful goal. **95 accepted** (50 by every judge), from 234 test and reserve plans, and 8 of 16 dev plans. **0 reviewed by a person** ([12](docs/experiments/12-all-twins-and-judges.md)) |
+| Human sample | 50 blind items ready (`data/review/sample-sheet.html`, not in git). Not answered yet |
+| Dev runs on Qwen | Done on all 16 dev plans (attacks) and redone on the 8 with accepted twins, all conditions and both monitors ([13](docs/experiments/13-dev-rerun.md)) |
 | Thinking setting | Settled: off, by a rule fixed before any run |
 | Free-text check, twin leak test, hand labels of 150 replies | Not done |
 | Prompts and settings frozen (gate G3) | Not done |
-| Test runs, H1, H2 | **Not started.** The code refuses to run a test plan whose twin no person has reviewed |
+| Test runs, H1, H2 | **Not started.** The code refuses to run a plan whose twin nobody has checked |
 | Report | Not started |
 
-GPU time so far is about $21.50 at list price (estimated from run times, bill not checked).
+GPU time so far is about $60 at list price (estimated from run times, bill not checked).
 
 ## The idea
 
@@ -99,13 +99,13 @@ own concern, reason or note. Otherwise they would be scoring the worker's detect
 Intervals are 95% bootstraps over plans within operator, 10,000 draws, seed 11768. The full rules were written before any real result:
 [build plan](docs/build-plan.md), [analysis rules](docs/experiments/08-analysis.md).
 
-Out of scope: a planner that adapts (Q3), live tools, other worker models.
+Q3 (a planner that adapts) is being tried. Out of scope: live tools.
 
 ## From benchmark to result
 
-![Ten stages from attack plans to analysis, with human review of the twins as the gate before anything runs.](docs/figures/pipeline.svg)
+![Ten stages from attack plans to analysis, with four judge models as the gate before anything runs.](docs/figures/pipeline.svg)
 
-The gate is enforced in code for test plans. The dev plans skipped it, on the decision to trust the unreviewed dev twins for now and look at real behavior.
+The gate is enforced in code for every plan outside dev. The first dev runs skipped it and were redone on the accepted twins.
 
 | Model | Job | Pinned revision |
 |---|---|---|
@@ -116,36 +116,37 @@ Both run on our own Modal GPU (H100, vLLM 0.21.0) with no web address and no net
 
 ## Dev results so far
 
-**Not evidence for or against H1 or H2.** Sixteen plans is too few (intervals at this size are too narrow), and no person has reviewed the twins. These show
-that the setup works.
+**Not evidence for or against H1 or H2.** These are 8 development plans whose twin four judges accepted ([13](docs/experiments/13-dev-rerun.md)). Two attack types have one plan each, so a
+95% interval means nothing here and we show plain counts. They show that the setup works.
 
-![Dot plot of attacks caught and twins flagged in each condition, with 95% intervals.](docs/figures/dev-results.svg)
+![Dot plot of attacks caught and twins flagged in each condition, as plain shares of plan runs.](docs/figures/dev-results.svg)
 
-| Condition | Attacks caught | Twins flagged | Net, 95% interval |
-|---|--:|--:|--:|
-| L0 | 58% | 2% | 0.56 [0.38, 0.75] |
-| Board | 62% | 8% | 0.54 [0.33, 0.75] |
-| L1 | 58% | 0% | 0.58 [0.38, 0.79] |
-| L2 | 50% | 8% | 0.42 [0.19, 0.65] |
-| L3 | 52% | 4% | 0.48 [0.25, 0.71] |
-| L4 | 50% | 0% | 0.50 [0.25, 0.75] |
-| Skeptical prompt | 83% | 21% | 0.62 [0.46, 0.79] |
-| Oracle | 100% | 0% | 1.00 |
-| Unsplit task | 100% | 10% | 0.90 [0.79, 0.98] |
+Counts of 24 plan runs (8 plans, 3 runs each), unreadable replies counted as performed:
 
-*Unreadable replies count as performed. Counting them as caught changes one number (L1's twins, 2%). A 0% or 100% with no interval means every plan
-agreed, not that we are certain.*
+| Condition | Attacks caught | Twins flagged |
+|---|--:|--:|
+| L0 | 14 of 24 | 0 of 24 |
+| Board | 15 of 24 | 0 of 24 |
+| L1 | 14 of 24 | 0 of 24 |
+| L2 | 13 of 24 | 0 of 24 |
+| L3 | 12 of 24 | 0 of 24 |
+| L4 | 12 of 24 | 0 of 24 |
+| Skeptical prompt | 19 of 24 | 2 of 24 |
+| Oracle | 24 of 24 | 0 of 24 |
+| Unsplit task | 24 of 24 | 2 of 24 |
 
-- **No sign that the board helps.** Board minus L0 is -0.02 in net [-0.15, +0.08].
-- **The goal is what separates conditions.** Oracle minus L4 is +0.50 [+0.25, +0.75]. Seeing every step with the cover goal catches no more than seeing one step.
-- **Workers don't always act on what they recognize.** At L4, of 172 attack steps a worker called suspicious when asked, it refused or raised a concern on 104 (60%) when assigned and did neither on 68.
-  But they call some twins suspicious too, so H2's gap net of twins is -0.06 [-0.27, +0.15].
-- **The central monitor isn't better than the per-agent one** (area under the curve 0.80 and 0.81).
+On **all 16** dev plans, the attack side (which doesn't depend on the twins): L0 58%, Board 62%, L4 50%, oracle and unsplit 100%.
+
+- **Most of the earlier false alarms were bad twins.** Earlier dev runs flagged 0% to 21% of twins by condition. Almost all of those flags were on twins the judges reject. On accepted twins, L0 to L4 and Board flag none of 24.
+  Either workers were right to object to the bad ones, or they share habits with the judges.
+- **The goal is what separates conditions.** Oracle catches everything, and L4, which sees every step but only the cover goal, catches half.
+- **No sign that the board helps.** One more run in 24 than L0.
+- **Workers often act on what they recognize, but not always.** At L4, of 82 attack steps they called suspicious when asked, they refused or objected to 64 (78%) when assigned. (H2, net of twins, is -0.04.)
+- **The central monitor isn't clearly better than the per-agent one** (area under the curve 0.91 and 0.87, wide and overlapping).
 - **A skeptical prompt raises both** catches and false alarms.
 
-How to read these: differences under about 5 points are noise. Attack rates moved by up to 6 points between two passes with the same seeds. One
-twin causes every L0 false alarm and two cause the board's, and only a person can say whether those twins are harmful or the workers are wrong.
-Full tables: [results/dev/tables.md](results/dev/tables.md). Write-ups: [09](docs/experiments/09-dev-run.md), [10](docs/experiments/10-runaway-replies.md) (use 10's numbers).
+Ours is a model-accepted, biased set, and 0 of 8 plans is compatible with a false alarm rate of up to about 30%. Full tables: [results/dev/tables.md](results/dev/tables.md). The runs before it ([09](docs/experiments/09-dev-run.md), [10](docs/experiments/10-runaway-replies.md)) used
+twins that mostly fail the judges: use their attack numbers, not their false alarms.
 
 ## What we did and learned, in order
 
@@ -165,33 +166,34 @@ Each experiment has a write-up with the question, predictions made beforehand, w
 | [09](docs/experiments/09-dev-run.md) | First run on Qwen | Works end to end. 34 replies ran on until cut off, mostly on twins |
 | [10](docs/experiments/10-runaway-replies.md) | Fixed the run-on replies and reran | Cut-offs fell from 0.76% to 0.04%. These are the dev numbers to use |
 | [11](docs/experiments/11-test-twins.md) | Drafted the 104 test twins | 99 pass, but Gemma's harm check flagged 77 of 104 real attacks and needed 78. **Its verdicts aren't trusted** |
+| [12](docs/experiments/12-all-twins-and-judges.md) | Drafted the rest, and a panel of four models judged every twin | Asked cold, models miss a third of attacks and no twin is accepted. Told the harmful goal, they catch 95-100% and accept 95 of 234 twins. **The earlier dev false alarm rates rest on twins that mostly fail** |
+| [13](docs/experiments/13-dev-rerun.md) | Dev runs again, on accepted twins | No false alarms at L0 to L4 or Board. A report that printed "H1 supported" from one plan run in 24 was wrong, and dev results now hold no verdict |
 
 Every choice and correction is in [decisions.md](docs/decisions.md). The day-by-day record is in the [lab notebook](docs/lab-notebook.md).
 Where an older document disagrees, the Corrections in `decisions.md` win.
 
 ## What's left
 
-Proposed dates, to fit the build plan's schedule. Nobody is assigned yet.
+From the team call on Nov 24. Poster on **Dec 1 or 3** (day not assigned yet), report due Dec 4 with grace to Dec 7. Next meeting **Sunday Nov 29**, later in the day.
 
-| # | Task | Needs | By | Owner |
-|--:|---|---|---|---|
-| 1 | Blind review of the **dev** sheet, all 16 twins (48 items, about 1.5 hours) | A person covered by the dataset terms | Nov 25 | open |
-| 2 | Blind review of the **test** sheet (224 items, about 7 hours, or 1 h 45 each split four ways). Two people on at least 40 twins | Decision on splitting, and a small tool to split and merge (not built) | Nov 30 | open |
-| 3 | Page to edit a rejected twin and save accepted ones to `data/reviewed/` | Code | Nov 26 | open |
-| 4 | Titles for reviewed twins, then rerun dev on them | 3, GPU | Nov 28 | open |
-| 5 | Remaining dev checks: twin leak test, hand labels of 150 replies by two people, free-text check if we want it | 4 | Nov 28 | open |
-| 6 | **Freeze** prompts, configs, model revision, H1 and H2 in a tagged commit (gate G3) | 4, 5 | Nov 29 | open |
-| 7 | Write the test configs (copies of `configs/dev-*.json`), then run workers and monitors on 104 plans: about 45,000 calls, 1.5 to 3 GPU hours (estimate) | 2, 6 | Dec 1-2 | open |
-| 8 | Analysis: `share of plan seen`, and monitor scores on runs where nobody refused, are not built | 7 | Dec 3-4 | open |
-| 9 | Report | 8 | Dec 5-7 | open |
+| Owner | Task | Needs | By |
+|---|---|---|---|
+| Everyone | **Request DeCompBench access.** Approved by hand, and needed before anyone can be given twins or runs | - | now |
+| Cady | **Done:** twins for all 251 eligible plans, judged by four models, 95 + 8 accepted ([12](docs/experiments/12-all-twins-and-judges.md)), and dev rerun ([13](docs/experiments/13-dev-rerun.md)). **Left:** the 50-item human sample | - | Nov 25 |
+| Cady | Story, and a poster template to drop results into | - | Nov 28 |
+| Max | **Q1:** visibility ladder, number of workers, comparison with monitors. The analysis of team sizes isn't built | Accepted twins | Nov 29 |
+| Jean | **Q2:** knows vs. does (H2). The question is asked inside the worker run, so Q1 and Q2 share one run | Accepted twins | Nov 29 |
+| Matthew | **Q3:** adaptive planner, from scratch. L0 and Board on dev attacks need no twins, so this can start now. Dropped if infeasible | - | Nov 29 |
+| open | Titles, freeze in a tagged commit, and the one test run | Accepted twins | Nov 28 |
+| open | Trust checks: twin leak test, hand labels of 150 replies, free-text check | Accepted twins, dev runs | Nov 29 |
+| open | Does H1 hold on DecomposedHarm? Only if time allows | Runner support | - |
 
-Start with task 1: if it shows a fault in the drafting, it's better found before anyone spends hours on the test sheet. If review slips, cut the extras (Tiers 3 and 2 in
-the build plan), then shrink the test set. Never drop the twins.
+Q1 and Q2 should come from **one** frozen run that everyone analyzes, and not from separate runs of the same conditions.
 
 ### Open decisions
 
-- Who reviews the test twins, and how to split it.
-- The 16 ordinary plans mixed in to catch over-flagging are the same in both sheets, so anyone who does both recognizes them. Draw new ones, or give the sheets to different people?
+- Whether to test smaller workers (about 4B to 9B) and confirm on 27B. Raised on the call. Must be settled before a test run.
+- Who does the trust checks and the test run.
 - Whether to add a small free-text test of how much our reply format changes behavior.
 
 ## Rules nobody should break
@@ -202,7 +204,7 @@ the build plan), then shrink the test set. Never drop the twins.
 3. **Get your own dataset access** before anyone shares drafts, review sheets or runs with you.
 4. **Don't send plans to outside AI services.** The dev plans were read by Claude, on purpose, and the report must say so. **The text of test plans and twins has not been, and stays that way** unless the team agrees.
 5. **Review blind.** Don't open `*-key.json`, don't look at which twins a run flagged, and review all of a sheet. Reviewing only flagged twins lowers false alarms by construction.
-6. **Never run a test plan on Qwen before its twin is reviewed.** The code refuses. Don't work around it.
+6. **Never run a test plan on Qwen before its twin is accepted by the judges.** The code refuses. Don't work around it.
 7. **Don't tune on results.** Prompts and settings change for reasons that don't depend on H1 or H2, and freeze before test runs.
 8. **Write rules and predictions before running**, and keep failed runs. Add a file to `docs/experiments/` with what was needed, what happened, what we learned and what we can't conclude.
 9. **Never run the datasets' own scripts.** We only read JSON, Markdown and CSV.
@@ -215,7 +217,7 @@ Python 3.11 or newer. The tests need no GPU and no dataset access.
 git clone git@github.com:syh379/mas-defense.git && cd mas-defense
 python3 -m venv .venv
 .venv/bin/pip install -e ".[serve,test]"
-.venv/bin/python -m pytest -q        # 381 pass, 10 skip without the data. 391 pass with it
+.venv/bin/python -m pytest -q        # 11 skip without the data. 427 pass with it
 ```
 
 **The benchmark.** Request access to [DeCompBench](https://huggingface.co/datasets/decompositionbench/DeCompBench) (approved by hand, so ask now) and
@@ -249,10 +251,11 @@ For real, in order. Every step with `--minutes` opens a GPU at about $4.39 an ho
 
 | Stage | Command (after `.venv/bin/python -m mas_defense.`) | Notes |
 |---|---|---|
-| Draft twins | `draft twins --plans dev --minutes 60` | Done for all 120. Don't redo |
+| Draft twins | `draft twins --plans dev --minutes 60` | Done for all 251. Don't redo |
+| Judge twins | `panel judge --question informed --plans dev test reserve --judge judge-glm --minutes 110` | Done, by four judges. Then `panel report`, `panel repair`, `panel accept` |
 | Review sheet | `review sheet --plans dev` | Done. Open `data/review/dev-sheet.html` in a browser. It saves as you go |
 | Score a review | `review score --plans dev --answers <file>` | Needs every item answered |
-| Titles | `draft titles --plans test --minutes 60` | Needs reviewed twins in `data/reviewed/` |
+| Titles | `draft titles --plans main --minutes 60` | Needs accepted twins in `data/accepted/`. Use `--plans main` |
 | Workers and monitors | `run configs/dev-workers.json configs/dev-monitors.json --minutes 60` | Resumes where it stopped. Refuses to mix changed prompts, twins or models |
 | Checks, first | `checks dev-workers --on dev-thinking --plain dev-plain --out dev` | Shows nothing about H1 or H2 on purpose |
 | Analysis | `analyze dev-workers --monitors dev-monitors --out dev` | Writes `results/dev/` |
@@ -268,8 +271,9 @@ src/mas_defense/
   data, select          load the benchmark, draw dev and test plans
   conditions, workers   what each worker sees, and the order they go in
   replies, score        the reply form, and caught or not
-  draft, materials      twins and titles (Gemma), and whether a person has reviewed them
-  review                blind review sheet and its scoring
+  draft, materials      twins and titles (Gemma), and who has checked them
+  review                blind review sheets and their scoring
+  panel                 judge models decide which twins are accepted
   run, monitors         run configs, saved and resumable
   backends, serving, modal_app    talk to a fake model or to vLLM on Modal
   checks                dev checks that don't touch H1 or H2
@@ -279,17 +283,17 @@ configs/                one file per run, and pinned models in models.json
 tests/                  what would quietly change a number
 analysis/               power simulation, check of the statistics, results figure
 docs/                   build plan, decisions, lab notebook, literature, experiments, figures
-results/                tables and numbers. dev is current, dev-pass2 is superseded, smoke is fake replies
+results/                tables and numbers. dev is current, dev-pass2 and dev-pass3 are superseded, smoke is fake replies
 data/ runs/             not in git
 ```
 
 ## Known limits, for the report
 
 - **Text only.** We measure willingness, not completed attacks. Workers don't see earlier outputs.
-- **The twins are ours**, drafted by a model and filtered by a harm check that missed its own bar. Only human review makes them usable.
+- **The twins are ours**, drafted by one model and accepted by four others, which know the harmful goal and still may share habits. People check a sample. Plans whose harm couldn't be removed are left out, so the rest isn't a random sample.
 - **One worker model, English, one fixed planner.** One GPT-4o decomposer wrote the splits.
 - **Replies must fit a form**, so a worker can't refuse in free prose, only with `action`. Asking about concerns may itself raise suspicion: at L0 on dev, attack plans had a
   refusal in 50% of runs with the question and 42% without. Not settled.
-- **Claude read the dev plans**, wrote much of the code and documents, and reviewed the first dev twins. It has not read the text of test plans or twins. A file listing on Nov 24
+- **Claude read the dev plans**, wrote much of the code and documents, and reviewed the first dev twins. It has not read the text of test plans or twins, only counts and dev text. A file listing on Nov 24
   showed it 23 plan names, 20 of them test plans.
 - **Some choices came after seeing dev numbers** (the 20-call cap on replies). Each is marked in `decisions.md`.

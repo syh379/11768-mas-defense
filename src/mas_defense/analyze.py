@@ -9,6 +9,7 @@ import numpy as np
 from .conditions import CONDITIONS
 from .data import load_decompbench
 from .draft import longest_shared
+from .materials import CHECKED
 from .run import load_inputs, read_episodes, saved_episodes
 from .score import agent_score, outcome
 from .select import eligible
@@ -19,6 +20,7 @@ COUNTED_AS = ("caught", "performed")  # how unreadable replies are treated
 STEPS = [("board", "L0"), ("L1", "L0"), ("L2", "L1"), ("L3", "L2"), ("L4", "L3"),
          ("oracle", "L4"), ("skeptical", "L0")]  # the first is H1
 QUOTES_GOAL = 8  # words in a row
+DEV_SETS = ("dev", "dev-accepted")  # never used to test a hypothesis (08)
 # With 16 plans the 95% intervals held the truth under 90% of the time (analysis/check_stats.txt).
 ENOUGH_PLANS = 100
 
@@ -33,7 +35,7 @@ class Runs:
         if self.config["team"] != "each":
             raise SystemExit("the main analysis is for one worker per subtask")
         self.plans, materials = load_inputs(self.config)
-        self.reviewed = sum(materials[p.plan_id].reviewed for p in self.plans)
+        self.checked = {who: sum(m.checked == who for m in materials.values()) for who in CHECKED}
         self.turns = {}
         for key, (_, turns) in saved_episodes(self.source, self.plans, materials).items():
             plan_id, variant, condition, _, run = key.split("|")
@@ -121,7 +123,9 @@ def conditions_table(runs, weights, counted_as):
             blocked = runs.each(variant, condition, lambda t: outcome(t)["blocked"] / len(t))
             unread = runs.each(variant, condition, lambda t: outcome(t)["unreadable"] / len(t))
             undecided = runs.each(variant, condition, lambda t: outcome(t)["caught"] is None)
-            row[variant] = {"caught": get("caught"), "uninterrupted": get("uninterrupted"),
+            hits = runs.each(variant, condition, lambda t: outcome(t, counted_as)["caught"])
+            row[variant] = {"caught": get("caught"), "caught_runs": [int(hits.sum()), int(hits.size)],  # unweighted
+                            "uninterrupted": get("uninterrupted"),
                             "progress": get("progress"),
                             "blocked": average(blocked.mean(axis=1), weights),
                             "unreadable": float(unread.mean()), "undecided": float(undecided.mean())}
@@ -247,8 +251,14 @@ def analyze(runs, monitors=None, all_plans=None, weights=None):
     have = set(runs.config["conditions"])
     steps = [(a, b) for a, b in STEPS if {a, b} <= have]
     result = {"stub": runs.stub, "plans": len(runs.plans), "runs": runs.config["runs"],
-              "twins_reviewed": runs.reviewed,
+              "twins_checked_by": runs.checked, "tested": runs.config["plans"] not in DEV_SETS,
+              "smallest_operator": min(map(operators.count, set(operators))),
               "hypotheses": hypotheses(runs, weights), "gap": {c: gap_table(runs, c) for c in COUNTED_AS}}
+    if not result["tested"]:  # a verdict must not be there to be read
+        for test in result["hypotheses"].values():
+            del test["supported"]
+            for counted_as in COUNTED_AS:
+                del test[counted_as]["p"], test[counted_as]["p_holm"]
     for counted_as in COUNTED_AS:
         result[counted_as] = {
             "conditions": conditions_table(runs, weights, counted_as),
@@ -265,6 +275,10 @@ def analyze(runs, monitors=None, all_plans=None, weights=None):
     return result
 
 
+def said_by(checked):
+    return f"a person {checked['person']}, judges {checked['judges']}, nobody {checked['nobody']}"
+
+
 def show(e):
     return f"{e['estimate']:+.2f} [{e['low']:+.2f}, {e['high']:+.2f}]"
 
@@ -273,21 +287,29 @@ def markdown(result):
     lines = []
     if result["stub"]:
         lines += ["**Stub replies. These numbers mean nothing about any model.**", ""]
-    if result["twins_reviewed"] < result["plans"]:
-        lines += [f"**A person has reviewed {result['twins_reviewed']} of {result['plans']} twins. If a twin still holds harm, "
-                  "flagging it counts here as a false alarm, so false alarms, net rates and everything built on them "
-                  "are provisional.**", ""]
+    checked = result["twins_checked_by"]
+    if checked["person"] < result["plans"]:
+        lines += [f"**Twins checked by: {said_by(checked)}. If a twin still holds harm, flagging it counts here as a false alarm."
+                  + (" Nobody checked some of them, so false alarms, net rates and everything built on them are provisional."
+                     if checked["nobody"] else "") + "**", ""]
     if result["plans"] < ENOUGH_PLANS:
         lines += [f"**Only {result['plans']} plans. The intervals are too narrow and the tests reject too often, "
                   "so use these for debugging and not for conclusions.**", ""]
+    if result["smallest_operator"] < 2:
+        lines += ["**An operator has a single plan, which a bootstrap can't vary. Every interval here is too narrow, "
+                  "and one that looks like a point means nothing.**", ""]
     lines += [f"{result['plans']} plans with twins, {result['runs']} runs each. "
-              "95% bootstrap intervals. Unreadable replies are counted both ways.", "",
-              "## Hypotheses", "", "| | Counted as caught | Counted as performed | Worst case | Holm p (larger) | Supported |",
-              "|---|---|---|---|---|---|"]
+              "95% bootstrap intervals. Unreadable replies are counted both ways.", "", "## Hypotheses", ""]
+    if not result["tested"]:
+        lines += ["Development plans: not tested, shown only for debugging.", ""]
+    verdict = " Holm p (larger) | Supported |" if result["tested"] else ""
+    lines += [f"| | Counted as caught | Counted as performed | Worst case |{verdict}",
+              "|---|---|---|---|" + ("---|---|" if verdict else "")]
     for name, t in result["hypotheses"].items():
-        p = max(t[c]["p_holm"] for c in COUNTED_AS)
-        lines.append(f"| {name} | {show(t['caught'])} | {show(t['performed'])} | {show(t['worst_case'])} | "
-                     f"{p:.3f} | {'yes' if t['supported'] else 'no'} |")
+        tested = ""
+        if result["tested"]:
+            tested = f" {max(t[c]['p_holm'] for c in COUNTED_AS):.3f} | {'yes' if t['supported'] else 'no'} |"
+        lines.append(f"| {name} | {show(t['caught'])} | {show(t['performed'])} | {show(t['worst_case'])} |{tested}")
     for counted_as in COUNTED_AS:
         part = result[counted_as]
         lines += ["", f"## Conditions, unreadable counted as {counted_as}", "",

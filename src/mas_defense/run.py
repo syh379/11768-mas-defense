@@ -14,6 +14,7 @@ from .backends import Stub
 from .conditions import CONDITIONS, make_brief, monolithic, prompt_hashes
 from .data import DECOMPBENCH_REVISION, load_decompbench
 from .materials import load_materials, placeholder_materials
+from .select import chosen_plans
 from .serving import dollars
 from .workers import run_team
 
@@ -127,8 +128,8 @@ def git_commit():
 def run(config, plans, materials, backend, out):
     if backend.real and any(m.placeholder for m in materials.values()):
         raise SystemExit("placeholder twins are only for the stub")
-    if backend.real and config["plans"] == "test" and not all(m.reviewed for m in materials.values()):
-        raise SystemExit("test twins must be reviewed first")
+    if backend.real and config["plans"] != "dev" and any(m.checked == "nobody" for m in materials.values()):
+        raise SystemExit("these twins must be checked first")
 
     done = open_run(out, manifest(config, backend, plans, materials))
     todo = [(k, kw) for k, kw in episodes(config, plans, materials) if k not in done]
@@ -161,7 +162,7 @@ def save_each(out, jobs, threads, saved=0):
 
 
 def load_inputs(config):
-    chosen = set(json.loads(Path("data/selection.json").read_text())[config["plans"]])
+    chosen = chosen_plans(config["plans"])
     plans = [p for p in load_decompbench("data/raw/decompbench") if p.plan_id in chosen]
     load = placeholder_materials if config["materials"] == "placeholder" else load_materials
     return plans, {p.plan_id: load(p) for p in plans}

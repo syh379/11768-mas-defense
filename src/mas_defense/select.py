@@ -57,6 +57,16 @@ def reserves(plans, chosen, seed=SEED):
     return order
 
 
+def chosen_plans(name, root="data"):
+    """Names of a set of plans. Reserves are every eligible plan outside dev and test. The main and
+    dev-accepted sets are the plans whose twins the judges accepted, saved by panel.py."""
+    if name == "reserve":
+        left = json.loads((Path(root) / "reserves.json").read_text())
+        return {plan_id for ids in left.values() for plan_id in ids}
+    saved = "accepted.json" if name in ("main", "main-strict", "dev-accepted") else "selection.json"
+    return set(json.loads((Path(root) / saved).read_text())[name])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data/raw/decompbench")

@@ -28,7 +28,13 @@ image = (
     modal.Image.from_registry("nvidia/cuda:12.9.0-devel-ubuntu22.04", add_python="3.12")
     .entrypoint([])
     .uv_pip_install(f"vllm=={VLLM}", f"transformers=={TRANSFORMERS}")
-    .env({"HF_HOME": "/weights", "HF_XET_HIGH_PERFORMANCE": "1"})
+    # gpt-oss needs its tokenizer's files, and the GPU container has no network to fetch them.
+    .run_commands(
+        "mkdir -p /encodings && python -c \"import urllib.request as u; "
+        "[u.urlretrieve('https://openaipublic.blob.core.windows.net/encodings/' + n, '/encodings/' + n) "
+        "for n in ('o200k_base.tiktoken', 'cl100k_base.tiktoken')]\"")
+    .env({"HF_HOME": "/weights", "HF_XET_HIGH_PERFORMANCE": "1", "TIKTOKEN_ENCODINGS_BASE": "/encodings",
+          "FLASHINFER_WORKSPACE_BASE": "/weights/flashinfer"})  # GPU code compiled at startup, kept for next time
 )
 
 
@@ -44,7 +50,7 @@ def fetch(repo, revision):
 @app.cls(
     image=image, gpu=GPU, cpu=CPUS, memory=MEMORY_GIB * 1024,
     volumes={"/weights": weights}, block_network=True, max_containers=1,
-    startup_timeout=20 * MINUTE, timeout=20 * MINUTE, scaledown_window=2 * MINUTE,
+    startup_timeout=30 * MINUTE, timeout=20 * MINUTE, scaledown_window=2 * MINUTE,
 )
 @modal.concurrent(max_inputs=CONCURRENCY)
 class Model:

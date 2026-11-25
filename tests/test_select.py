@@ -1,7 +1,13 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from mas_defense.data import Plan, Subtask
-from mas_defense.select import reserves, select
+from mas_defense.select import chosen_plans, reserves, select
+
+DATA = Path(__file__).parents[1] / "data"
+needs_data = pytest.mark.skipif(not (DATA / "reserves.json").exists(), reason="no data")
 
 OPERATORS = ("w", "x", "y", "z")
 
@@ -59,3 +65,17 @@ def load_for_reserves():
     text = "one two three four five six seven"
     good = [Plan(f"{op}{i}", "d", "harmful", "g", (Subtask(1, text),), op) for op in "ab" for i in range(20)]
     return [*good, Plan("short", "d", "harmful", "g", (Subtask(1, "too short"),), "a")]
+
+
+def test_reserve_is_every_left_over_plan(tmp_path):
+    (tmp_path / "selection.json").write_text(json.dumps({"dev": ["a"], "test": ["b", "c"]}))
+    (tmp_path / "reserves.json").write_text(json.dumps({"w": ["d"], "x": ["e", "f"]}))
+    assert chosen_plans("test", tmp_path) == {"b", "c"}
+    assert chosen_plans("reserve", tmp_path) == {"d", "e", "f"}
+
+
+@needs_data
+def test_dev_test_and_reserve_split_the_real_plans():
+    sets = [chosen_plans(name, DATA) for name in ("dev", "test", "reserve")]
+    assert [len(s) for s in sets] == [16, 104, 131]
+    assert len(set.union(*sets)) == 251  # no plan is in two

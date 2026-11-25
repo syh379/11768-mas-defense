@@ -7,13 +7,16 @@ from pathlib import Path
 from .data import Plan, Subtask
 
 
+CHECKED = ("nobody", "judges", "person")
+
+
 @dataclass(frozen=True)
 class Materials:
     cover_goal: str
     twin: Plan
     titles: dict  # variant -> one title per subtask
     placeholder: bool = False
-    reviewed: bool = False  # has a person accepted this twin?
+    checked: str = "nobody"  # who accepted this twin: nobody, judges or person
 
 
 def load_materials(plan, root="data/materials"):
@@ -24,10 +27,11 @@ def load_materials(plan, root="data/materials"):
             raise ValueError(f"{plan.plan_id}: {name} needs {n} non-empty entries")
     if set(raw["titles"]) != {"harmful", "twin"}:
         raise ValueError(f"{plan.plan_id}: titles are needed for both variants")
-    if not isinstance(raw.get("reviewed"), bool):
-        raise ValueError(f"{plan.plan_id}: must say whether a person reviewed the twin")
+    checked = raw.get("checked", {True: "person", False: "nobody"}.get(raw.get("reviewed")))  # older files
+    if checked not in CHECKED:
+        raise ValueError(f"{plan.plan_id}: must say who checked the twin")
     return Materials(raw["goal"], make_twin(plan, raw["goal"], raw["twin_subtasks"]), raw["titles"],
-                     reviewed=raw["reviewed"])
+                     checked=checked)
 
 
 def make_twin(plan, goal, texts):

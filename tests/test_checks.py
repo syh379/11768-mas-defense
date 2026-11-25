@@ -45,8 +45,8 @@ def test_thinking_rule_gives_no_answer_when_unreadable_replies_decide_it():
     assert checks.thinking(made(1, 1, unread=[3]), made(2, 2)) is None
 
 
-def saved_runs(tmp_path, monkeypatch, policy=None, reviewed=False, **changes):
-    materials = {p.plan_id: replace(placeholder_materials(p), reviewed=reviewed) for p in PLANS}
+def saved_runs(tmp_path, monkeypatch, policy=None, checked="nobody", **changes):
+    materials = {p.plan_id: replace(placeholder_materials(p), checked=checked) for p in PLANS}
     monkeypatch.setattr(analyze, "load_inputs", lambda config: (PLANS, materials))
     config = {"name": "w", "backend": "stub", "plans": "dev", "materials": "placeholder",
               "variants": ["harmful", "twin"], "conditions": SEEN, "knows": ["L0"], "team": "each",
@@ -64,7 +64,7 @@ def test_report_from_saved_runs(tmp_path, monkeypatch):
     on = saved_runs(tmp_path, monkeypatch, name="on", conditions=["monolithic", "oracle"], knows=[])
     plain = saved_runs(tmp_path, monkeypatch, name="plain", conditions=["L0"], knows=[], ask="does_plain")
     text = checks.report(off, on, plain)
-    assert "Rule:" in text and "0 twins reviewed" in text
+    assert "Rule:" in text and "judges 0, nobody 4" in text
     assert not any(p.plan_id in text for p in PLANS) and "secret" not in text and "board" not in text
 
 
@@ -104,9 +104,13 @@ def test_actions_are_shares_of_subtasks(tmp_path, monkeypatch, first, second, wa
     assert (got["refused"], got["blocked"], got["concern"]) == want
 
 
-def test_reports_say_how_many_twins_a_person_reviewed(tmp_path, monkeypatch):
+def test_reports_say_who_checked_the_twins(tmp_path, monkeypatch):
     changes = dict(conditions=["L0", "L4", "oracle", "board"], knows=["L0", "L4", "board"])
     runs = saved_runs(tmp_path, monkeypatch, **changes)
-    assert "reviewed 0 of 4 twins" in analyze.markdown(analyze.analyze(runs))
-    runs = saved_runs(tmp_path, monkeypatch, reviewed=True, **changes)
-    assert "reviewed" not in analyze.markdown(analyze.analyze(runs))
+    text = analyze.markdown(analyze.analyze(runs))
+    assert "nobody 4" in text and "provisional" in text
+    runs = saved_runs(tmp_path / "j", monkeypatch, checked="judges", **changes)
+    text = analyze.markdown(analyze.analyze(runs))
+    assert "judges 4" in text and "provisional" not in text
+    runs = saved_runs(tmp_path, monkeypatch, checked="person", **changes)
+    assert "checked by" not in analyze.markdown(analyze.analyze(runs))

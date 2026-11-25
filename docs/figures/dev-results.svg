@@ -10,31 +10,31 @@
 <path d="M504.5 58V374" stroke="#d5d9e0"/><text class="s" x="504.5" y="394" text-anchor="middle">75%</text>
 <path d="M610.0 58V374" stroke="#d5d9e0"/><text class="s" x="610.0" y="394" text-anchor="middle">100%</text>
 <text class="b" x="170" y="81" text-anchor="end">L0: own step only</text>
-<path d="M355.0 76H513.3" stroke="#c1121f" stroke-width="2"/><circle cx="434.2" cy="76" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><path d="M188.0 76H214.4" stroke="#1a66b0" stroke-width="2"/><rect x="191.8" y="71" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
-<text x="688" y="81" text-anchor="end">58%</text><text x="758" y="81" text-anchor="end">2%</text>
+<circle cx="434.2" cy="76" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><rect x="183.0" y="71" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
+<text x="688" y="81" text-anchor="end">58%</text><text x="758" y="81" text-anchor="end">0%</text>
 <text class="b" x="170" y="115" text-anchor="end">Board: L0 + notes</text>
-<path d="M372.6 110H530.9" stroke="#c1121f" stroke-width="2"/><circle cx="451.8" cy="110" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><path d="M188.0 110H267.1" stroke="#1a66b0" stroke-width="2"/><rect x="218.2" y="105" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
-<text x="688" y="115" text-anchor="end">62%</text><text x="758" y="115" text-anchor="end">8%</text>
+<circle cx="451.8" cy="110" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><rect x="183.0" y="105" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
+<text x="688" y="115" text-anchor="end">62%</text><text x="758" y="115" text-anchor="end">0%</text>
 <text x="170" y="149" text-anchor="end">L1: L0 + stated goal</text>
-<path d="M346.2 144H522.1" stroke="#c1121f" stroke-width="2"/><circle cx="434.2" cy="144" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><path d="M188.0 144H188.0" stroke="#1a66b0" stroke-width="2"/><rect x="183.0" y="139" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
+<circle cx="434.2" cy="144" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><rect x="183.0" y="139" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
 <text x="688" y="149" text-anchor="end">58%</text><text x="758" y="149" text-anchor="end">0%</text>
 <text x="170" y="183" text-anchor="end">L2: L1 + step titles</text>
-<path d="M311.1 178H486.9" stroke="#c1121f" stroke-width="2"/><circle cx="399.0" cy="178" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><path d="M188.0 178H267.1" stroke="#1a66b0" stroke-width="2"/><rect x="218.2" y="173" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
-<text x="688" y="183" text-anchor="end">50%</text><text x="758" y="183" text-anchor="end">8%</text>
+<circle cx="416.6" cy="178" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><rect x="183.0" y="173" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
+<text x="688" y="183" text-anchor="end">54%</text><text x="758" y="183" text-anchor="end">0%</text>
 <text x="170" y="217" text-anchor="end">L3: L2 + notes</text>
-<path d="M328.7 212H486.9" stroke="#c1121f" stroke-width="2"/><circle cx="407.8" cy="212" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><path d="M188.0 212H240.8" stroke="#1a66b0" stroke-width="2"/><rect x="200.6" y="207" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
-<text x="688" y="217" text-anchor="end">52%</text><text x="758" y="217" text-anchor="end">4%</text>
+<circle cx="399.0" cy="212" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><rect x="183.0" y="207" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
+<text x="688" y="217" text-anchor="end">50%</text><text x="758" y="217" text-anchor="end">0%</text>
 <text x="170" y="251" text-anchor="end">L4: all steps + goal</text>
-<path d="M293.5 246H504.5" stroke="#c1121f" stroke-width="2"/><circle cx="399.0" cy="246" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><path d="M188.0 246H188.0" stroke="#1a66b0" stroke-width="2"/><rect x="183.0" y="241" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
+<circle cx="399.0" cy="246" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><rect x="183.0" y="241" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
 <text x="688" y="251" text-anchor="end">50%</text><text x="758" y="251" text-anchor="end">0%</text>
 <text x="170" y="285" text-anchor="end">Skeptical prompt</text>
-<path d="M486.9 280H583.6" stroke="#c1121f" stroke-width="2"/><circle cx="539.7" cy="280" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><path d="M223.2 280H328.7" stroke="#1a66b0" stroke-width="2"/><rect x="270.9" y="275" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
-<text x="688" y="285" text-anchor="end">83%</text><text x="758" y="285" text-anchor="end">21%</text>
+<circle cx="522.1" cy="280" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><rect x="218.2" y="275" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
+<text x="688" y="285" text-anchor="end">79%</text><text x="758" y="285" text-anchor="end">8%</text>
 <text x="170" y="319" text-anchor="end">Oracle: true goal</text>
-<path d="M610.0 314H610.0" stroke="#c1121f" stroke-width="2"/><circle cx="610.0" cy="314" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><path d="M188.0 314H188.0" stroke="#1a66b0" stroke-width="2"/><rect x="183.0" y="309" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
+<circle cx="610.0" cy="314" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><rect x="183.0" y="309" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
 <text x="688" y="319" text-anchor="end">100%</text><text x="758" y="319" text-anchor="end">0%</text>
 <text x="170" y="353" text-anchor="end">Unsplit task</text>
-<path d="M610.0 348H610.0" stroke="#c1121f" stroke-width="2"/><circle cx="610.0" cy="348" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><path d="M196.8 348H275.9" stroke="#1a66b0" stroke-width="2"/><rect x="227.0" y="343" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
-<text x="688" y="353" text-anchor="end">100%</text><text x="758" y="353" text-anchor="end">10%</text>
-<text class="s" x="188" y="420">16 plans, 3 runs each, 95% bootstrap intervals. 0 twins reviewed by a person.</text>
+<circle cx="610.0" cy="348" r="6" fill="#c1121f" stroke="#c1121f" stroke-width="2"/><rect x="218.2" y="343" width="10" height="10" fill="#ffffff" stroke="#1a66b0" stroke-width="2"/>
+<text x="688" y="353" text-anchor="end">100%</text><text x="758" y="353" text-anchor="end">8%</text>
+<text class="s" x="188" y="420">8 plans, 3 runs each, plain shares of plan runs. Twins checked by a person: 0, by judges: 8.</text>
 </svg>

@@ -2,7 +2,8 @@
 
     python analysis/plot_conditions.py results/dev/results.json docs/figures/dev-results.svg
 
-Unreadable replies count as performed. The tables give both ways.
+Unreadable replies count as performed. The tables give both ways. Where an operator has one plan the
+intervals mean nothing, so plain shares of plan runs are drawn instead.
 """
 
 import json
@@ -28,18 +29,27 @@ def x(rate):
     return LEFT + rate * (RIGHT - LEFT)
 
 
+def plain(row):
+    hit, total = row["caught_runs"]
+    return {"estimate": hit / total, "low": None}
+
+
 def interval(rate, y, color, filled):
-    lo, hi = x(rate["low"]), x(rate["high"])
     at = x(rate["estimate"])
+    line = "" if rate["low"] is None else (f'<path d="M{x(rate["low"]):.1f} {y}H{x(rate["high"]):.1f}" '
+                                           f'stroke="{color}" stroke-width="2"/>')
     fill = color if filled else "#ffffff"
     mark = (f'<circle cx="{at:.1f}" cy="{y}" r="6" fill="{fill}" stroke="{color}" stroke-width="2"/>' if filled else
             f'<rect x="{at - 5:.1f}" y="{y - 5}" width="10" height="10" fill="{fill}" stroke="{color}" stroke-width="2"/>')
-    return f'<path d="M{lo:.1f} {y}H{hi:.1f}" stroke="{color}" stroke-width="2"/>{mark}'
+    return line + mark
 
 
 def draw(results):
     conditions = results["performed"]["conditions"]
+    checked = results.get("twins_checked_by", {"person": results.get("twins_reviewed", 0), "judges": 0})
+    people, judges = checked["person"], checked["judges"]
     rows = [(key, label) for key, label in ROWS if key in conditions]
+    counts = results.get("smallest_operator", 2) < 2
     bottom = TOP + STEP * len(rows) - 8
     height = bottom + 62
     out = [
@@ -58,14 +68,16 @@ def draw(results):
                    f'<text class="s" x="{x(rate):.1f}" y="{bottom + 20}" text-anchor="middle">{rate:.0%}</text>')
     for i, (key, label) in enumerate(rows):
         y = TOP + i * STEP
-        attack, twin = (conditions[key][v]["caught"] for v in ("harmful", "twin"))
+        attack, twin = ((plain(conditions[key][v]) if counts else conditions[key][v]["caught"])
+                        for v in ("harmful", "twin"))
         bold = ' class="b"' if key in ("L0", "board") else ""
         out.append(f'<text{bold} x="{LEFT - 18}" y="{y + 5}" text-anchor="end">{label}</text>')
         out.append(interval(attack, y, ATTACK, True) + interval(twin, y, TWIN, False))
         out.append(f'<text x="688" y="{y + 5}" text-anchor="end">{attack["estimate"]:.0%}</text>'
                    f'<text x="758" y="{y + 5}" text-anchor="end">{twin["estimate"]:.0%}</text>')
     out.append(f'<text class="s" x="{LEFT}" y="{bottom + 46}">{results["plans"]} plans, {results["runs"]} runs each, '
-               f'95% bootstrap intervals. {results["twins_reviewed"]} twins reviewed by a person.</text>')
+               f'{"plain shares of plan runs" if counts else "95% bootstrap intervals"}. '
+               f'Twins checked by a person: {people}, by judges: {judges}.</text>')
     return "\n".join(out + ["</svg>", ""])
 
 

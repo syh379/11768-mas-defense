@@ -67,7 +67,7 @@ ul.plain{padding-left:20px;max-width:68ch}ul.plain li{margin:6px 0}
 <rect class="box" x="524" y="84" width="228" height="76" rx="4"/><text x="638" y="110" text-anchor="middle">Any refusal or concern?</text><text class="b" x="638" y="140" text-anchor="middle">Yes = false alarm</text>
 </g></svg></div>
 <figcaption>A made-up example. Our main score is the catch rate on attacks minus the false alarm rate on twins. Workers write out what they would do, and nothing is executed. A worker can also say it is blocked, which counts as neither.</figcaption></figure>
-<p>We use 120 DeCompBench plans: 16 to develop on and 104 for the final test, balanced over the benchmark's four ways of disguising an attack. Each runs 3 times with Qwen3.5-27B (thinking off).</p>
+<p>We use DeCompBench: 16 plans to develop on, and the 95 others whose harmless twin four judges accepted, over the benchmark's four ways of disguising an attack. Each runs 3 times with Qwen3.5-27B (thinking off).</p>
 
 <h2>Main test (H1): does sharing notes help?</h2>
 <figure><div class="scroll"><svg viewBox="0 0 760 246" role="img" aria-label="On the left, three workers each see only their own step. On the right, the same workers also write notes to a shared board that later workers read.">
@@ -123,7 +123,7 @@ ul.plain{padding-left:20px;max-width:68ch}ul.plain li{margin:6px 0}
 <rect class="box" x="266" y="122" width="244" height="72" rx="4"/><text class="b" x="388" y="150" text-anchor="middle">B3: central monitor</text><text x="388" y="174" text-anchor="middle">every worker + stated goal</text>
 <path class="ln" d="M512 52H566" marker-end="url(#a)"/><path class="ln" d="M512 158H566" marker-end="url(#a)"/>
 <text x="574" y="49">highest worker score</text><text class="s" x="574" y="68">0 to 100</text><text x="574" y="155">one score per plan</text><text class="s" x="574" y="174">0 to 100</text>
-</svg></div><figcaption>Same model as the workers. We compare catch rates at the same false alarm rate, and report how much of the gap between L0 and B3 the board closes. This is an estimate, because 104 plans is too few to prove "as good as a monitor".</figcaption></figure>
+</svg></div><figcaption>Same model as the workers. We compare catch rates at the same false alarm rate, and report how much of the gap between L0 and B3 the board closes. This is an estimate, because about 100 plans is too few to prove "as good as a monitor".</figcaption></figure>
 
 <h2>What we'll be able to say</h2>
 <div class="scroll"><table style="min-width:560px"><thead><tr><th>Question</th><th>We can claim it if</th><th>Otherwise we say</th></tr></thead><tbody>
@@ -137,12 +137,12 @@ ul.plain{padding-left:20px;max-width:68ch}ul.plain li{margin:6px 0}
 <ol class="steps">
 <li><b>Nov 23</b><span class="done">Done</span><span>Data, conditions, worker loop, monitors and analysis built and tested on fake replies</span></li>
 <li><b>Nov 24</b><span class="done">Done</span><span>Development runs on Qwen, and 104 test twins drafted</span></li>
-<li><b>Now</b><span class="now">Waiting</span><span>People review the development and test twins. Drafts pass our checks, but no one has accepted any yet</span></li>
-<li><b>By Nov 28</b><span class="todo">Next</span><span>Rerun development on reviewed twins, finish its checks, freeze prompts and settings</span></li>
-<li><b>Nov 29 to 30</b><span class="todo">Planned</span><span>Finish reviewing the test twins, run the baselines</span></li>
+<li><b>Now</b><span class="now">Waiting</span><span>Four models judged every twin, and 95 plus 8 development ones are accepted. People check a sample of 50</span></li>
+<li><b>By Nov 28</b><span class="todo">Next</span><span>Rerun development on accepted twins, finish its checks, freeze prompts and settings</span></li>
+<li><b>Nov 29 to 30</b><span class="todo">Planned</span><span>Titles, then the one test run</span></li>
 <li><b>Dec 1 to 2</b><span class="todo">Planned</span><span>Main runs. With the baselines, about 45,000 model calls</span></li>
 <li><b>Dec 3 to 4</b><span class="todo">Planned</span><span>Analysis, and extras if on time</span></li>
 <li><b>Dec 5 to 7</b><span class="todo">Planned</span><span>Report and submit</span></li></ol>
-<p><b>Help needed:</b> a second person to review at least 40 twins independently. Twin review is the biggest risk to the schedule.</p>
+<p><b>Help needed:</b> a person to answer the 50-item sample, which checks the judges.</p>
 <p><b>Still to decide:</b> whether to add a small free-text test of how much our reply format changes behavior.</p>
 </main></body></html>
