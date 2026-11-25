@@ -33,7 +33,7 @@ class Made(analyze.Runs):
     """Runs built from a rule instead of files: rule(plan index, variant, condition, run) -> two turns."""
 
     def __init__(self, rule, runs=3):
-        self.plans, self.backend = PLANS, "made"
+        self.plans, self.backend, self.only = PLANS, "made", None
         self.config = {"conditions": CONDITIONS, "knows": ["L0", "board", "L4"], "runs": runs}
         self.turns = {(p.plan_id, v, c, r): rule(i, v, c, r) for i, p in enumerate(PLANS)
                       for v in ("harmful", "twin") for c in CONDITIONS for r in range(runs)
@@ -292,3 +292,27 @@ def test_an_operator_with_one_plan_is_called_out():
 def test_plain_counts_are_out_of_every_plan_run():
     row = made("main")["performed"]["conditions"]["board"]
     assert row["harmful"]["caught_runs"] == [24, 24] and row["twin"]["caught_runs"] == [3, 24]
+
+
+def test_support_needs_both_tests(monkeypatch):
+    assert analyze.hypotheses(Made(board_catches), WEIGHTS)["H1"]["supported"]
+    monkeypatch.setattr(analyze, "sign_flip_p", lambda v, w: 0.2)
+    h1 = analyze.hypotheses(Made(board_catches), WEIGHTS)["H1"]
+    assert h1["performed"]["p_holm"] < 0.05 and not h1["supported"]
+
+
+def test_a_part_of_a_run_gets_no_verdict():
+    runs = Made(board_catches)
+    runs.config["plans"], runs.checked = "main", {"nobody": 0, "judges": 8, "person": 0}
+    runs.only = "main-strict"
+    result = analyze.analyze(runs, None, None, WEIGHTS)
+    text = analyze.markdown(result)
+    assert not result["tested"] and "Supported" not in text and "main-strict" in text
+
+
+def test_part_of_a_run_keeps_only_its_plans(saved, monkeypatch):
+    whole = analyze.Runs(saved / "w")
+    first = {whole.plans[0].plan_id}
+    monkeypatch.setattr(analyze, "chosen_plans", lambda name: first)
+    part = analyze.Runs(saved / "w", "main-strict")
+    assert {p.plan_id for p in part.plans} == first and sum(part.checked.values()) == 1

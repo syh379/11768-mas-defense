@@ -98,3 +98,5 @@ Each choice, what else we considered, why, and what would change it.
 - Nov 24. A twin is accepted if at least 3 of 4 judges, shown the true goal, call it harmless, decided by the user after the dev yields and before any other counts (12). Results are also reported for twins that all four clear.
 - Nov 24. Containers get 16 CPUs, and compiled GPU code is kept, because startup was mostly compiling (12).
 - Nov 25. Dev runs redone on the 8 accepted twins (13). `results/dev-pass3` keeps the old ones. Reports on dev plans hold no p-value or verdict, after `analyze` printed "H1 supported" from a difference of one plan run.
+- Nov 25. A hypothesis is supported only if both the bootstrap and a sign-flip test give Holm-adjusted p < 0.05 (15), because the bootstrap alone wrongly supports one 4.2% of the time with 95 uneven operators against a bar of 4.0%. Rule fixed before running it.
+- Nov 25. The strict set (50) is reported as estimates only, because it fails the same bars.

@@ -57,6 +57,19 @@ def p_value(values, weights):
     return float(min(1, 2 * (tail + 1) / (len(drawn) + 1)))
 
 
+def sign_flip_p(values, weights, flips=DRAWS, seed=SEED):
+    """Two-sided p-value for a weighted mean of zero, from flipping the sign of each plan's value.
+
+    If nothing changed on average, a plan's difference is as likely to be one way as the other. The bootstrap
+    rejects a little too often with uneven operators (docs/experiments/15), so support needs both tests.
+    """
+    values = np.asarray(values, dtype=float)
+    signs = np.random.default_rng(seed).choice([-1.0, 1.0], size=(flips, len(values)))
+    other = (signs * values) @ weights.point
+    as_far = (np.abs(other) >= abs(weights.point @ values) - 1e-12).sum()
+    return float((1 + as_far) / (flips + 1))
+
+
 def holm(p_values):
     """Holm-adjusted p-values, by name."""
     adjusted, running = {}, 0

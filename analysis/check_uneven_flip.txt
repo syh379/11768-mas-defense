@@ -1,0 +1,37 @@
+2000 repetitions, 2000 draws, seed 11768
+
+even 104 (26, 26, 26, 26): H1 true change zero (N6: zero on average over operators)
+   N1: interval holds the truth 94.9%, p < 0.05 5.2%, sign-flip p < 0.05 4.2%
+   N2: interval holds the truth 94.5%, p < 0.05 6.0%, sign-flip p < 0.05 3.8%
+   N3: interval holds the truth 94.8%, p < 0.05 5.6%, sign-flip p < 0.05 4.0%
+   N4: interval holds the truth 94.0%, p < 0.05 6.2%, sign-flip p < 0.05 3.9%
+   N5: interval holds the truth 94.2%, p < 0.05 6.2%, sign-flip p < 0.05 4.0%
+   N6: interval holds the truth 94.8%, p < 0.05 5.5%, sign-flip p < 0.05 3.2%
+   family, N3: at least one wrongly supported 3.0%, with sign-flip too 1.7%
+   family, N4: at least one wrongly supported 3.3%, with sign-flip too 2.1%
+
+main 95 (16, 36, 19, 24): H1 true change zero (N6: zero on average over operators)
+   N1: interval holds the truth 93.8%, p < 0.05 6.2%, sign-flip p < 0.05 4.9%
+   N2: interval holds the truth 93.3%, p < 0.05 6.5%, sign-flip p < 0.05 4.5%
+   N3: interval holds the truth 93.3%, p < 0.05 6.6%, sign-flip p < 0.05 5.1%
+   N4: interval holds the truth 92.5%, p < 0.05 7.3%, sign-flip p < 0.05 5.7%
+   N5: interval holds the truth 93.0%, p < 0.05 7.0%, sign-flip p < 0.05 5.1%
+   N6: interval holds the truth 92.6%, p < 0.05 7.2%, sign-flip p < 0.05 4.9%
+   family, N3: at least one wrongly supported 3.8%, with sign-flip too 2.8%
+   family, N4: at least one wrongly supported 2.9%, with sign-flip too 2.1%
+
+strict 50 (10, 11, 12, 17): H1 true change zero (N6: zero on average over operators)
+   N1: interval holds the truth 92.1%, p < 0.05 7.8%, sign-flip p < 0.05 5.3%
+   N2: interval holds the truth 93.0%, p < 0.05 6.9%, sign-flip p < 0.05 3.9%
+   N3: interval holds the truth 91.9%, p < 0.05 8.0%, sign-flip p < 0.05 5.3%
+   N4: interval holds the truth 93.2%, p < 0.05 6.7%, sign-flip p < 0.05 4.2%
+   N5: interval holds the truth 93.3%, p < 0.05 6.7%, sign-flip p < 0.05 4.0%
+   N6: interval holds the truth 92.4%, p < 0.05 7.4%, sign-flip p < 0.05 3.7%
+   family, N3: at least one wrongly supported 4.3%, with sign-flip too 2.6%
+   family, N4: at least one wrongly supported 4.4%, with sign-flip too 2.5%
+
+power under N4, main 95:
+   net gain 0.05: 29.5%, both tests 26.5%
+   net gain 0.10: 79.3%, both tests 76.5%
+   net gain 0.15: 98.2%, both tests 97.8%
+   net gain 0.20: 100.0%, both tests 100.0%

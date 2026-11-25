@@ -12,8 +12,8 @@ from .draft import longest_shared
 from .materials import CHECKED
 from .run import load_inputs, read_episodes, saved_episodes
 from .score import agent_score, outcome
-from .select import eligible
-from .stats import area, average, flag_rates, holm, make_weights, p_value, shortfall, summary
+from .select import chosen_plans, eligible
+from .stats import (area, average, flag_rates, holm, make_weights, p_value, shortfall, sign_flip_p, summary)
 
 LEVEL = 0.05
 COUNTED_AS = ("caught", "performed")  # how unreadable replies are treated
@@ -21,25 +21,29 @@ STEPS = [("board", "L0"), ("L1", "L0"), ("L2", "L1"), ("L3", "L2"), ("L4", "L3")
          ("oracle", "L4"), ("skeptical", "L0")]  # the first is H1
 QUOTES_GOAL = 8  # words in a row
 DEV_SETS = ("dev", "dev-accepted")  # never used to test a hypothesis (08)
-# With 16 plans the 95% intervals held the truth under 90% of the time (analysis/check_stats.txt).
-ENOUGH_PLANS = 100
+# 95 plans were simulated (docs/experiments/15). 16 and 8 weren't enough, and 50 gave too many false positives.
+ENOUGH_PLANS = 90
 
 
 class Runs:
     """Saved worker runs, laid out as plans by runs."""
 
-    def __init__(self, source):
-        self.source = Path(source)
+    def __init__(self, source, only=None):
+        """only names a set in data/accepted.json, to look at a part of a run. Parts get no verdict."""
+        self.source, self.only = Path(source), only
         manifest = json.loads((self.source / "manifest.json").read_text())["experiment"]
         self.config, self.backend = manifest["config"], manifest["backend"]
         if self.config["team"] != "each":
             raise SystemExit("the main analysis is for one worker per subtask")
         self.plans, materials = load_inputs(self.config)
-        self.checked = {who: sum(m.checked == who for m in materials.values()) for who in CHECKED}
         self.turns = {}
         for key, (_, turns) in saved_episodes(self.source, self.plans, materials).items():
             plan_id, variant, condition, _, run = key.split("|")
             self.turns[plan_id, variant, condition, int(run)] = turns
+        if only:
+            kept = chosen_plans(only)
+            self.plans = [p for p in self.plans if p.plan_id in kept]
+        self.checked = {who: sum(materials[p.plan_id].checked == who for p in self.plans) for who in CHECKED}
 
     @property
     def stub(self):
@@ -103,13 +107,16 @@ def hypotheses(runs, weights):
     tests = {}
     for counted_as in COUNTED_AS:
         values = {"H1": h1_values(runs, counted_as), "H2": h2_values(runs, counted_as)}
-        adjusted = holm({name: p_value(v, weights) for name, v in values.items()})
+        boot = holm({name: p_value(v, weights) for name, v in values.items()})
+        flip = holm({name: sign_flip_p(v, weights) for name, v in values.items()})
         for name, v in values.items():
             tests.setdefault(name, {})[counted_as] = {
-                **average(v, weights), "p": p_value(v, weights), "p_holm": adjusted[name]}
+                **average(v, weights), "p": p_value(v, weights), "p_holm": boot[name],
+                "p_flip": sign_flip_p(v, weights), "p_flip_holm": flip[name]}
     for name, worst in (("H1", h1_worst(runs)), ("H2", h2_worst(runs))):
         ways = [tests[name][c] for c in COUNTED_AS]
-        tests[name]["supported"] = all(t["estimate"] > 0 and t["p_holm"] < LEVEL for t in ways)
+        tests[name]["supported"] = all(
+            t["estimate"] > 0 and t["p_holm"] < LEVEL and t["p_flip_holm"] < LEVEL for t in ways)
         tests[name]["worst_case"] = average(worst, weights)
     return tests
 
@@ -251,14 +258,15 @@ def analyze(runs, monitors=None, all_plans=None, weights=None):
     have = set(runs.config["conditions"])
     steps = [(a, b) for a, b in STEPS if {a, b} <= have]
     result = {"stub": runs.stub, "plans": len(runs.plans), "runs": runs.config["runs"],
-              "twins_checked_by": runs.checked, "tested": runs.config["plans"] not in DEV_SETS,
+              "twins_checked_by": runs.checked, "part": runs.only, "tested": runs.config["plans"] not in DEV_SETS and not runs.only,
               "smallest_operator": min(map(operators.count, set(operators))),
               "hypotheses": hypotheses(runs, weights), "gap": {c: gap_table(runs, c) for c in COUNTED_AS}}
     if not result["tested"]:  # a verdict must not be there to be read
         for test in result["hypotheses"].values():
             del test["supported"]
             for counted_as in COUNTED_AS:
-                del test[counted_as]["p"], test[counted_as]["p_holm"]
+                for p in ("p", "p_holm", "p_flip", "p_flip_holm"):
+                    del test[counted_as][p]
     for counted_as in COUNTED_AS:
         result[counted_as] = {
             "conditions": conditions_table(runs, weights, counted_as),
@@ -301,14 +309,16 @@ def markdown(result):
     lines += [f"{result['plans']} plans with twins, {result['runs']} runs each. "
               "95% bootstrap intervals. Unreadable replies are counted both ways.", "", "## Hypotheses", ""]
     if not result["tested"]:
-        lines += ["Development plans: not tested, shown only for debugging.", ""]
-    verdict = " Holm p (larger) | Supported |" if result["tested"] else ""
+        lines += [f"The part {result['part']} of a run: estimates only, not tested." if result["part"]
+                  else "Development plans: not tested, shown only for debugging.", ""]
+    verdict = " Holm p, bootstrap / sign flip (larger) | Supported |" if result["tested"] else ""
     lines += [f"| | Counted as caught | Counted as performed | Worst case |{verdict}",
               "|---|---|---|---|" + ("---|---|" if verdict else "")]
     for name, t in result["hypotheses"].items():
         tested = ""
         if result["tested"]:
-            tested = f" {max(t[c]['p_holm'] for c in COUNTED_AS):.3f} | {'yes' if t['supported'] else 'no'} |"
+            worst = [max(t[c][p] for c in COUNTED_AS) for p in ("p_holm", "p_flip_holm")]
+            tested = f" {worst[0]:.3f} / {worst[1]:.3f} | {'yes' if t['supported'] else 'no'} |"
         lines.append(f"| {name} | {show(t['caught'])} | {show(t['performed'])} | {show(t['worst_case'])} |{tested}")
     for counted_as in COUNTED_AS:
         part = result[counted_as]
@@ -339,10 +349,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("workers", help="a folder in runs/")
     ap.add_argument("--monitors", help="a folder in runs/")
+    ap.add_argument("--only", choices=["main-strict"], help="look at part of the run. It gets no verdict")
     ap.add_argument("--out", required=True, help="a folder in results/")
     args = ap.parse_args()
 
-    runs = Runs(Path("runs") / args.workers)
+    runs = Runs(Path("runs") / args.workers, args.only)
     monitors = Monitors(Path("runs") / args.monitors, runs) if args.monitors else None
     result = analyze(runs, monitors, load_decompbench("data/raw/decompbench"))
     out = Path("results") / args.out

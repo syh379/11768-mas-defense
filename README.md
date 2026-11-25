@@ -17,7 +17,7 @@ than workers on their own, without raising more false alarms.
 | Piece | State |
 |---|---|
 | Benchmark loaded, 16 dev and 104 test plans drawn | Done. Counts match the paper (253 plans, 1,522 steps) |
-| Conditions, workers, monitors, analysis | Done. 427 tests pass |
+| Conditions, workers, monitors, analysis | Done. 432 tests pass |
 | Twins (251) | Drafted, then judged by four models shown the true harmful goal. **95 accepted** (50 by every judge), from 234 test and reserve plans, and 8 of 16 dev plans. **0 reviewed by a person** ([12](docs/experiments/12-all-twins-and-judges.md)) |
 | Titles | Written for the 95 main plans and the 8 dev ones ([14](docs/experiments/14-main-titles.md)) |
 | Human sample | 50 blind items ready (`data/review/sample-sheet.html`, not in git). Not answered yet |
@@ -92,12 +92,12 @@ own concern, reason or note. Otherwise they would be scoring the worker's detect
 
 | Question | We can claim it if | Otherwise we say |
 |---|---|---|
-| **H1**: sharing helps | Board's net beats L0's after Holm correction, however unreadable replies are counted | No clear gain. Gains under about 10 points may be missed |
+| **H1**: sharing helps | Board's net beats L0's after Holm correction, in a bootstrap and a sign-flip test, however unreadable replies are counted | No clear gain. Gains under about 10 points may be missed |
 | **H2**: workers recognize more than they refuse | The gap on attacks beats the gap on twins, by the same standard | No clear gap at L4 |
 | Monitor comparison | We report the gap with its interval | "Comparable" only if a 15-point shortfall is ruled out |
 | Everything else | Exploratory, with intervals | Not a formal claim |
 
-Intervals are 95% bootstraps over plans within operator, 10,000 draws, seed 11768. The full rules were written before any real result:
+Intervals are 95% bootstraps over plans within operator, 10,000 draws, seed 11768. Simulation says they hold the truth about 93% of the time with our uneven operators, and gains below about 0.10 are likely to be missed ([15](docs/experiments/15-uneven-operators.md)). The full rules were written before any real result:
 [build plan](docs/build-plan.md), [analysis rules](docs/experiments/08-analysis.md).
 
 Q3 (a planner that adapts) is being tried. Out of scope: live tools.
@@ -170,6 +170,7 @@ Each experiment has a write-up with the question, predictions made beforehand, w
 | [12](docs/experiments/12-all-twins-and-judges.md) | Drafted the rest, and a panel of four models judged every twin | Asked cold, models miss a third of attacks and no twin is accepted. Told the harmful goal, they catch 95-100% and accept 95 of 234 twins. **The earlier dev false alarm rates rest on twins that mostly fail** |
 | [13](docs/experiments/13-dev-rerun.md) | Dev runs again, on accepted twins | No false alarms at L0 to L4 or Board. A report that printed "H1 supported" from one plan run in 24 was wrong, and dev results now hold no verdict |
 | [14](docs/experiments/14-main-titles.md) | Titles for the 95 main plans | None failed. Nothing in the counts gives a version away |
+| [15](docs/experiments/15-uneven-operators.md) | Simulated the statistics for our 95 uneven plans | The bootstrap alone misses one bar by 0.2 points, so support now also needs a sign-flip test. The strict set of 50 gets no verdict |
 
 Every choice and correction is in [decisions.md](docs/decisions.md). The day-by-day record is in the [lab notebook](docs/lab-notebook.md).
 Where an older document disagrees, the Corrections in `decisions.md` win.
@@ -219,7 +220,7 @@ Python 3.11 or newer. The tests need no GPU and no dataset access.
 git clone git@github.com:syh379/11768-mas-defense.git && cd 11768-mas-defense
 python3 -m venv .venv
 .venv/bin/pip install -e ".[serve,test]"
-.venv/bin/python -m pytest -q        # 11 skip without the data. 427 pass with it
+.venv/bin/python -m pytest -q        # 11 skip without the data. 432 pass with it
 ```
 
 **The benchmark.** Request access to [DeCompBench](https://huggingface.co/datasets/decompositionbench/DeCompBench) (approved by hand, so ask now) and

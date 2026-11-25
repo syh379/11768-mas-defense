@@ -268,3 +268,13 @@ because vLLM was compiling with 4 CPUs, and a sleeping laptop stopped the drafti
 **Found.** None failed. Titles don't differ between versions by length or tell words.
 
 **Next.** The human sample, the error-rate simulation for uneven operators, freeze, and the test run.
+
+## 2026-11-25: Error rates for uneven operators
+
+**Did.** Simulated our tests and intervals for 95 plans split 16, 36, 19 and 24, and for the 50 strict ones (`experiments/15`).
+
+**Found.** Main misses one bar by 0.2 points with the bootstrap alone, and passes with a sign-flip test added. The strict set fails. Power at a net gain of 0.10 is 77%.
+
+**Decided.** Support needs both tests. The strict set gets no verdict.
+
+**Next.** The human sample, the decision on smaller workers, and the freeze.

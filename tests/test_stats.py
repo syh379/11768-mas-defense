@@ -78,3 +78,18 @@ def test_each_draw_uses_its_own_curve_and_false_alarm_rate():
     _, drawn = stats.shortfall(catch, alarms, harm, twin, w)
     one = stats.Weights(w.draws[7], w.draws[7:8])
     assert drawn[7] == pytest.approx(stats.shortfall(catch, alarms, harm, twin, one)[0])
+
+
+def test_sign_flips():
+    w = stats.make_weights(["a"] * 10, draws=50)
+    assert stats.sign_flip_p([1.0] * 10, w) == pytest.approx(2 / 1024, abs=0.0015)
+    assert stats.sign_flip_p([-1.0] * 10, w) == pytest.approx(2 / 1024, abs=0.0015)
+    assert stats.sign_flip_p([1.0, -1.0] * 5, w) > 0.5
+    assert stats.sign_flip_p([0.0] * 10, w) == 1
+    assert stats.sign_flip_p([1.0] * 10, w) == stats.sign_flip_p([1.0] * 10, w)
+
+
+def test_sign_flips_use_the_operator_weights():
+    # One operator's two plans agree and outweigh the other's eight, which point nowhere.
+    w = stats.make_weights(GROUPS, {"a": 9, "b": 1})
+    assert stats.sign_flip_p([1.0] * 2 + [0.0] * 8, w) == pytest.approx(0.5, abs=0.02)  # 2 of 4 sign patterns

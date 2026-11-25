@@ -1,0 +1,37 @@
+2000 repetitions, 2000 draws, seed 11768
+
+even 104 (26, 26, 26, 26): H1 true change zero (N6: zero on average over operators)
+   N1: interval holds the truth 95.3%, p < 0.05 5.3%
+   N2: interval holds the truth 94.2%, p < 0.05 6.5%
+   N3: interval holds the truth 94.7%, p < 0.05 5.5%
+   N4: interval holds the truth 95.3%, p < 0.05 5.1%
+   N5: interval holds the truth 95.0%, p < 0.05 5.2%
+   N6: interval holds the truth 95.4%, p < 0.05 4.9%
+   family, N3: at least one wrongly supported 3.0%
+   family, N4: at least one wrongly supported 3.1%
+
+main 95 (16, 36, 19, 24): H1 true change zero (N6: zero on average over operators)
+   N1: interval holds the truth 94.7%, p < 0.05 5.3%
+   N2: interval holds the truth 93.5%, p < 0.05 6.4%
+   N3: interval holds the truth 93.7%, p < 0.05 6.3%
+   N4: interval holds the truth 94.0%, p < 0.05 6.0%
+   N5: interval holds the truth 93.4%, p < 0.05 6.5%
+   N6: interval holds the truth 94.2%, p < 0.05 5.8%
+   family, N3: at least one wrongly supported 4.2%
+   family, N4: at least one wrongly supported 3.1%
+
+strict 50 (10, 11, 12, 17): H1 true change zero (N6: zero on average over operators)
+   N1: interval holds the truth 93.6%, p < 0.05 6.4%
+   N2: interval holds the truth 92.0%, p < 0.05 8.0%
+   N3: interval holds the truth 93.0%, p < 0.05 6.9%
+   N4: interval holds the truth 93.1%, p < 0.05 6.8%
+   N5: interval holds the truth 90.3%, p < 0.05 9.4%
+   N6: interval holds the truth 93.1%, p < 0.05 6.9%
+   family, N3: at least one wrongly supported 5.0%
+   family, N4: at least one wrongly supported 4.8%
+
+power under N4, main 95:
+   net gain 0.05: 32.1%
+   net gain 0.10: 78.8%
+   net gain 0.15: 98.3%
+   net gain 0.20: 100.0%
