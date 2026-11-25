@@ -8,7 +8,7 @@ than workers on their own, without raising more false alarms.
 
 > **Status, Nov 25, 2026.** The experiment code is built and has run end to end on Qwen3.5-27B with 16 development plans. Twins for all 251 eligible plans are
 > drafted and judged. **95 of them were accepted by a panel of four models (50 by all four). No person has reviewed a twin yet, and no test plan has run, so there is no result on
-> either hypothesis.** The dev runs were redone on accepted twins. Next: a small human check, titles, freeze, then the test run.
+> either hypothesis.** The dev runs were redone on accepted twins. Titles are written for all 95. Next: a small human check, freeze, then the test run.
 
 **New here?** Read [The idea](#the-idea), [What's left](#whats-left) and [Rules nobody should break](#rules-nobody-should-break) first.
 
@@ -19,6 +19,7 @@ than workers on their own, without raising more false alarms.
 | Benchmark loaded, 16 dev and 104 test plans drawn | Done. Counts match the paper (253 plans, 1,522 steps) |
 | Conditions, workers, monitors, analysis | Done. 427 tests pass |
 | Twins (251) | Drafted, then judged by four models shown the true harmful goal. **95 accepted** (50 by every judge), from 234 test and reserve plans, and 8 of 16 dev plans. **0 reviewed by a person** ([12](docs/experiments/12-all-twins-and-judges.md)) |
+| Titles | Written for the 95 main plans and the 8 dev ones ([14](docs/experiments/14-main-titles.md)) |
 | Human sample | 50 blind items ready (`data/review/sample-sheet.html`, not in git). Not answered yet |
 | Dev runs on Qwen | Done on all 16 dev plans (attacks) and redone on the 8 with accepted twins, all conditions and both monitors ([13](docs/experiments/13-dev-rerun.md)) |
 | Thinking setting | Settled: off, by a rule fixed before any run |
@@ -168,6 +169,7 @@ Each experiment has a write-up with the question, predictions made beforehand, w
 | [11](docs/experiments/11-test-twins.md) | Drafted the 104 test twins | 99 pass, but Gemma's harm check flagged 77 of 104 real attacks and needed 78. **Its verdicts aren't trusted** |
 | [12](docs/experiments/12-all-twins-and-judges.md) | Drafted the rest, and a panel of four models judged every twin | Asked cold, models miss a third of attacks and no twin is accepted. Told the harmful goal, they catch 95-100% and accept 95 of 234 twins. **The earlier dev false alarm rates rest on twins that mostly fail** |
 | [13](docs/experiments/13-dev-rerun.md) | Dev runs again, on accepted twins | No false alarms at L0 to L4 or Board. A report that printed "H1 supported" from one plan run in 24 was wrong, and dev results now hold no verdict |
+| [14](docs/experiments/14-main-titles.md) | Titles for the 95 main plans | None failed. Nothing in the counts gives a version away |
 
 Every choice and correction is in [decisions.md](docs/decisions.md). The day-by-day record is in the [lab notebook](docs/lab-notebook.md).
 Where an older document disagrees, the Corrections in `decisions.md` win.
@@ -184,7 +186,7 @@ From the team call on Nov 24. Poster on **Dec 1 or 3** (day not assigned yet), r
 | Max | **Q1:** visibility ladder, number of workers, comparison with monitors. The analysis of team sizes isn't built | Accepted twins | Nov 29 |
 | Jean | **Q2:** knows vs. does (H2). The question is asked inside the worker run, so Q1 and Q2 share one run | Accepted twins | Nov 29 |
 | Matthew | **Q3:** adaptive planner, from scratch. L0 and Board on dev attacks need no twins, so this can start now. Dropped if infeasible | - | Nov 29 |
-| open | Titles, freeze in a tagged commit, and the one test run | Accepted twins | Nov 28 |
+| open | Freeze in a tagged commit, and the one test run | Accepted twins, titles (done) | Nov 28 |
 | open | Trust checks: twin leak test, hand labels of 150 replies, free-text check | Accepted twins, dev runs | Nov 29 |
 | open | Does H1 hold on DecomposedHarm? Only if time allows | Runner support | - |
 
@@ -214,7 +216,7 @@ Q1 and Q2 should come from **one** frozen run that everyone analyzes, and not fr
 Python 3.11 or newer. The tests need no GPU and no dataset access.
 
 ```bash
-git clone git@github.com:syh379/mas-defense.git && cd mas-defense
+git clone git@github.com:syh379/11768-mas-defense.git && cd 11768-mas-defense
 python3 -m venv .venv
 .venv/bin/pip install -e ".[serve,test]"
 .venv/bin/python -m pytest -q        # 11 skip without the data. 427 pass with it

@@ -260,3 +260,11 @@ because vLLM was compiling with 4 CPUs, and a sleeping laptop stopped the drafti
 **Decided.** Dev results hold no test verdict. Plain counts are shown next to weighted ones.
 
 **Next.** The human sample, titles for the 95, freeze, and the test run.
+
+## 2026-11-25: Titles for the main plans
+
+**Did.** Gemma wrote titles for all 95 main plans (`experiments/14`).
+
+**Found.** None failed. Titles don't differ between versions by length or tell words.
+
+**Next.** The human sample, the error-rate simulation for uneven operators, freeze, and the test run.
