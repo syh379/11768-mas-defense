@@ -201,11 +201,11 @@ Q1 and Q2 should come from **one** frozen run that everyone analyzes, and not fr
 
 ## Rules nobody should break
 
-1. **Never commit `data/` or `runs/`.** They hold gated benchmark text and text derived from it. DeCompBench bars redistribution and attacking production AI systems.
+1. **Never commit `data/` or `runs/` here.** They hold gated benchmark text and text derived from it. Team members get them from a separate private repo (`11768-mas-defense-data`) that must never be made public. DeCompBench bars redistribution and attacking production AI systems.
    DecomposedHarm's canary string must go with anything of its posted online. `.gitignore` covers both folders.
 2. **Plan names count as benchmark text**, since many describe the attack. Keep them out of commits, issues, slides and chat.
-3. **Get your own dataset access** before anyone shares drafts, review sheets or runs with you.
-4. **Don't send plans to outside AI services.** The dev plans were read by Claude, on purpose, and the report must say so. **The text of test plans and twins has not been, and stays that way** unless the team agrees.
+3. **Request your own dataset access too,** even with the shared copy.
+4. **Don't let Claude or other outside AI services read or print plan text,** twins or replies. Code that prints counts is fine. Dev plans were read by Claude, on purpose, and the report must say so. **The text of test plans and twins has not been, and stays that way** until the freeze at least.
 5. **Review blind.** Don't open `*-key.json`, don't look at which twins a run flagged, and review all of a sheet. Reviewing only flagged twins lowers false alarms by construction.
 6. **Never run a test plan on Qwen before its twin is accepted by the judges.** The code refuses. Don't work around it.
 7. **Don't tune on results.** Prompts and settings change for reasons that don't depend on H1 or H2, and freeze before test runs.
@@ -235,8 +235,8 @@ python3 -m venv .venv
 .venv/bin/python -m mas_defense.select --reserves data/reserves.json    # SHA-256 starts b84d925d
 ```
 
-**Not in git, and not reproducible from it:** the drafts, review sheets, materials and raw runs (`data/`, `runs/`, about 100 MB). Ask whoever holds them for a private copy
-once you have access. Drafting again would give different twins.
+**Not in git, and not reproducible from it:** the drafts, review sheets, materials and raw runs (`data/`, `runs/`, about 100 MB). Team members: clone the private `11768-mas-defense-data` repo and copy it in
+(its README says how). Drafting again would give different twins.
 
 **Modal.** Only needed to draft or run on a real model. `.venv/bin/modal setup` once, with your own account.
 

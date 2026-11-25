@@ -100,3 +100,5 @@ Each choice, what else we considered, why, and what would change it.
 - Nov 25. Dev runs redone on the 8 accepted twins (13). `results/dev-pass3` keeps the old ones. Reports on dev plans hold no p-value or verdict, after `analyze` printed "H1 supported" from a difference of one plan run.
 - Nov 25. A hypothesis is supported only if both the bootstrap and a sign-flip test give Holm-adjusted p < 0.05 (15), because the bootstrap alone wrongly supports one 4.2% of the time with 95 uneven operators against a bar of 4.0%. Rule fixed before running it.
 - Nov 25. The strict set (50) is reported as estimates only, because it fails the same bars.
+- Nov 25. The user decided that sharing the benchmark within the four-person team is fine, and chose a separate private repo (`11768-mas-defense-data`) over the code repo, so it can be deleted whole. It holds the plan files our code reads (no scripts),
+  accepted twins, titles, dev runs and DecomposedHarm, for the three teammates only. DeCompBench's form says not to redistribute it, and whether a team counts is the user's judgment. The authors weren't asked. Each teammate is still asked to request access.
