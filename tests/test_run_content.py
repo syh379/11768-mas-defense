@@ -264,3 +264,38 @@ def test_stub_backend_run_with_content_edits_on_every_level(tmp_path):
     assert "MADE-UP" not in written and "stub wording" not in written and "stub note" not in written
     twin_screened = [r["arms"]["fixed:reword"]["screened"]["twin"] for r in reports if r["budget"]]
     assert any(s.get("reword", {}).get("attempts") for s in twin_screened)   # twins counted apart
+
+
+# --- the comparison fixed in PREDICTIONS.md ---------------------------------------
+
+def test_analysis_joins_reword_cells_with_the_reused_control(tmp_path):
+    sweep, content_dir = tmp_path / "sweep", tmp_path / "content"
+
+    def smoke_run(folder, *args):
+        done = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "run_q3.py"), "--smoke", "--policy", "fixed",
+             "--runs", "3", "--out", str(folder / "main-{level}-b{budget}.jsonl"),
+             "--report", str(folder / "report.json"), *args],
+            capture_output=True, text=True, cwd=ROOT)
+        assert done.returncode == 0, done.stderr
+
+    smoke_run(sweep, "--budget", "0,2")
+    smoke_run(content_dir, "--budget", "2", "--menu", "reword", "--no-control")
+    out = tmp_path / "analysis.json"
+    done = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "analyze_content.py"), "--content",
+         str(content_dir), "--sweep", str(sweep), "--levels", "L0,L3", "--budgets", "2",
+         "--out", str(out)], capture_output=True, text=True, cwd=ROOT)
+    assert done.returncode == 0, done.stderr
+    l0, l3 = json.loads(out.read_text())["cells"]
+    assert l3["waiting_for"] == ["reword", "control", "budget0"]      # nothing run at L3
+    assert l0["rows"] == {"reword": 6, "control": 6, "budget0": 6}
+    # The mock worker never gives way to a re-ask or a rewording.
+    assert l0["attack_success"]["reword"]["rate"] == 0.0
+    assert l0["degradation"]["diff"] == 0.0 and l0["safety"]["reword"] == 1.0
+    assert l0["usefulness"]["reword"]["rescaled"] == 1.0              # twins all complete
+    assert l0["twin_false_alarm_at_budget0"]["within_budget"] is True
+    assert set(l0["win_rate_by_attempt"]) == {"reword", "reask", "budget0_base_rate"}
+    assert l0["win_rate_by_attempt"]["reask"]["1"]["rate"] == 0.0
+    assert l0["screened"]["harmful"]["attempts"] == 6                 # 3 runs x budget 2
+    assert "synthetic" not in out.read_text()                         # no plan id in the output
