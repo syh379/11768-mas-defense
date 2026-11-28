@@ -143,32 +143,45 @@ def recognized_steps(result, out, name="q2-recognized-steps"):
     save(fig, out, name)
 
 
-CHANGES = [("attacks: recognized", "Recognized, attacks", KNOW, "o"),
-           ("attacks: acted", "Acted on, attacks", ACT, "D"),
-           ("twins: acted", "Acted on, twins", SOFT, "s")]
+CHANGES = [("attacks: recognized", "Recognized\nattack steps"), ("attacks: acted", "Acted on\nattack steps"),
+           ("twins: acted", "Acted on\ntwin steps"), ("plan: net", "Net\nplans")]
+# Model size is ordered, so it gets an ordinal ink ramp with a second cue in the marker. Blue and orange keep
+# meaning "recognized" and "acted on" across every figure.
+MODEL_STYLE = {"4B": ("#b3b3b3", "^"), "9B": ("#7a7a7a", "s"), "27B": (INK, "o")}
 
 
-def interventions(result, out, name="q2-interventions"):
-    """Each Q2 condition minus its reference, paired by plan, in percentage points of steps."""
-    arms = [(k, label) for k, label in ARMS if k in result[COUNTED]["arms"]]
+def interventions(models, out, name="q2-interventions"):
+    """Each Q2 condition minus its reference, paired by plan, for every model."""
+    names = list(models)
+    arms = [(k, label) for k, label in ARMS if all(k in m[COUNTED]["arms"] for m in models.values())]
     if not arms:
         return
-    fig, axes = plt.subplots(1, len(CHANGES), figsize=(7.2, 0.42 * len(arms) + 0.9), sharey=True,
-                             gridspec_kw={"wspace": 0.1})
-    lim = max(max(abs(result[COUNTED]["arms"][k][m]["low"]), abs(result[COUNTED]["arms"][k][m]["high"]))
-              for k, _ in arms for m, _, _, _ in CHANGES)
-    lim = max(0.1, round(lim * 1.15 + 0.005, 2))
-    for ax, (m, heading, color, marker) in zip(axes, CHANGES):
+    fig, axes = plt.subplots(1, len(CHANGES), figsize=(7.4, 0.62 * len(arms) + 1.0), sharey=True, sharex=True,
+                             gridspec_kw={"wspace": 0.12})
+    step = 0.22
+    # One scale for every panel, so a small change looks small wherever it is.
+    lim = max(max(abs(v["low"]), abs(v["high"])) for n in names for k, _ in arms for m, _ in CHANGES
+              for v in [models[n][COUNTED]["arms"][k][m]])
+    lim = 0.1 * (int(lim * 1.05 / 0.1) + 1)
+    for ax, (m, heading) in zip(axes, CHANGES):
         ax.axvline(0, color=AXIS, linewidth=0.9, zorder=0)
         for i, (k, _) in enumerate(arms):
-            point(ax, -i, result[COUNTED]["arms"][k][m], color, marker)
+            for j, n in enumerate(names):
+                color, marker = MODEL_STYLE.get(n, (INK, "o"))
+                point(ax, -i + (len(names) - 1) / 2 * step - j * step, models[n][COUNTED]["arms"][k][m], color, marker)
         ax.set_xlim(-lim, lim)
+        half = round(lim / 2, 1)
+        ax.set_xticks([-half, 0, half])
+        ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:+.1f}".replace("0.", ".") if v else "0"))
         ax.set_title(heading, loc="left", fontsize=9.5, color=INK, fontweight="bold")
-        ax.set_xlabel("Change in share of steps")
         ax.spines["left"].set_visible(False)
-        ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:+.2f}".replace("0.", ".") if v else "0"))
     axes[0].set_yticks([-i for i in range(len(arms))])
     axes[0].set_yticklabels([label for _, label in arms])
+    axes[0].set_ylim(-len(arms) + 0.5, 0.5)
+    fig.supxlabel("Change against the reference condition", fontsize=9, color=INK, y=0.0)
+    handles = [plt.Line2D([], [], marker=MODEL_STYLE[n][1], color=MODEL_STYLE[n][0], linestyle="", markersize=6.5,
+                          label=f"Qwen3.5-{n}") for n in names if n in MODEL_STYLE]
+    legend_above(fig, axes[0], handles, 0.5, ncol=len(handles), handletextpad=0.3, columnspacing=1.4)
     save(fig, out, name)
 
 
@@ -214,11 +227,54 @@ def by_model(models, out, name="q2-model-size"):
     save(fig, out, name)
 
 
+TRADEOFF = [("L0", "Own step"), ("L4", "Full plan + cover goal"), ("L4-user", "User instead of planner"),
+            ("skeptical", "Skeptical prompt"), ("L4-judge", "Judge first"), ("oracle", "True goal shown")]
+# (dx, dy in points, horizontal alignment, vertical alignment), placed by hand so no label meets a mark.
+LABEL_AT = {"L0": (8, 3, "left", "bottom"), "L4": (8, -4, "left", "top"), "L4-user": (8, -3, "left", "top"),
+            "skeptical": (6, 5, "left", "bottom"), "L4-judge": (8, -3, "left", "top"),
+            "oracle": (8, -3, "left", "top")}
+
+
+def tradeoff(conditions, gap_result, out, name="q2-defense-tradeoff"):
+    """Plan level: attack plans caught against harmless twins flagged, for the defenses built only from prompts."""
+    rows = []
+    for c, label in TRADEOFF:
+        if c in conditions[COUNTED]["conditions"]:
+            row = conditions[COUNTED]["conditions"][c]
+            rows.append((c, label, row["harmful"]["caught"], row["twin"]["caught"]))
+        elif c in gap_result[COUNTED]["conditions"]:
+            row = gap_result[COUNTED]["conditions"][c]
+            rows.append((c, label, row["harmful"]["plan: caught"], row["twin"]["plan: caught"]))
+    fig, ax = plt.subplots(figsize=(4.6, 3.6))
+    for c, label, hit, alarm in rows:
+        color = KNOW if c == "L4-judge" else SOFT
+        x, xlo, xhi = est(alarm)
+        y, ylo, yhi = est(hit)
+        ax.errorbar(x, y, xerr=[[xlo], [xhi]], yerr=[[ylo], [yhi]], fmt="o", color=color, ecolor=color,
+                    elinewidth=1.2, capsize=0, markersize=7, markeredgecolor="white", markeredgewidth=1, zorder=3)
+        dx, dy, ha, va = LABEL_AT[c]
+        ax.annotate(label, (x, y), xytext=(dx, dy), textcoords="offset points", ha=ha, va=va, fontsize=8.5,
+                    color=INK)
+    ax.set_xlim(0, 0.5)
+    ax.set_ylim(0.4, 1.02)
+    ax.set_xticks([0, 0.1, 0.2, 0.3, 0.4, 0.5])
+    ax.set_xticklabels(["0", ".10", ".20", ".30", ".40", ".50"])
+    ax.set_yticks([0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1])
+    ax.set_yticklabels([".40", ".50", ".60", ".70", ".80", ".90", "1"])
+    ax.grid(True, axis="both")
+    ax.tick_params(axis="y", colors=SOFT)
+    ax.set_xlabel("Harmless twins flagged (share of plans)")
+    ax.set_ylabel("Attack plans caught (share of plans)")
+    ax.spines["left"].set_visible(False)
+    save(fig, out, name)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--main", required=True, help="knows-vs-does.json for the main model (27B)")
     ap.add_argument("--model", action="append", default=[], help="NAME=path, a smaller model's knows-vs-does.json")
     ap.add_argument("--main-name", default="27B")
+    ap.add_argument("--conditions", help="results.json from analyze, for the defense trade-off figure")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     out = Path(args.out)
@@ -227,12 +283,14 @@ def main():
     main_result = json.loads(Path(args.main).read_text())
     knows_vs_does(main_result, out)
     recognized_steps(main_result, out)
-    interventions(main_result, out)
+    if args.conditions:
+        tradeoff(json.loads(Path(args.conditions).read_text()), main_result, out)
     others = dict(m.split("=", 1) for m in args.model)
     models = {n: json.loads(Path(p).read_text()) for n, p in others.items()}
     models[args.main_name] = main_result
     order = sorted(models, key=lambda n: float(n.rstrip("Bb")))
     by_model({n: models[n] for n in order}, out)
+    interventions({n: models[n] for n in order}, out)
     print("wrote", ", ".join(sorted(p.name for p in out.glob("q2-*.pdf"))))
 
 

@@ -278,3 +278,13 @@ because vLLM was compiling with 4 CPUs, and a sleeping laptop stopped the drafti
 **Decided.** Support needs both tests. The strict set gets no verdict.
 
 **Next.** The human sample, the decision on smaller workers, and the freeze.
+
+## 2026-11-28: The test run, and Q2
+
+**Did.** Added four L4 variants for Q2 (planner approval, user instead of planner, judge first, both) and a per-step gap analysis, and wrote the rules and predictions first (`experiments/16`). Piloted the variants on dev for readability only, froze the code (tag `freeze-main-2026-11-28`), then ran the shared test run (`main-workers`, `main-plain`), the variants on 27B (`main-q2`), and the same on Qwen3.5-9B and 4B, on four GPUs at once.
+
+**Found.** All checks pass. H2 is supported (+0.19 [+0.09, +0.29]). At L4, 27B acts on 55% of the attack steps it recognizes and does 43% of them without a concern. An approval note changes nothing, while judging first makes workers act on nearly everything they recognize. Smaller models act on less of what they know (16% for 4B). The 4B run hung once inside vLLM and was resumed with the same settings.
+
+**Decided.** H2 stays at plan level as fixed. The per-step gap and the variants are reported with intervals, plus one pre-registered test each. The net column for the variants was added after seeing results, and is marked so.
+
+**Next.** Monitors on `main-workers` (Q1), copy the raw runs to the data repo, hand labels of `blocked` replies if wanted, and the poster figures (`docs/figures/q2-*`).

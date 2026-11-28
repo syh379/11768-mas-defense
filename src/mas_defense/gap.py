@@ -145,6 +145,9 @@ def arm_table(src, weights, counted_as):
             "twins: recognized": average(delta("twin", "recognized"), weights),
             "plan: attacks caught": average(plan[arm]["harmful"][1] - plan[ref]["harmful"][1], weights),
             "plan: twins flagged": average(plan[arm]["twin"][1] - plan[ref]["twin"][1], weights),
+            # Added Nov 28 after the main results were seen, so exploratory: the change in the team's main score.
+            "plan: net": average((plan[arm]["harmful"][1] - plan[arm]["twin"][1])
+                                 - (plan[ref]["harmful"][1] - plan[ref]["twin"][1]), weights),
         }
     return table
 

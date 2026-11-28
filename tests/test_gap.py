@@ -102,6 +102,18 @@ def test_arm_against_its_reference():
     assert row["attacks: acted, given recognized"]["estimate"] == 0.5
     assert row["twins: acted"]["estimate"] == 0
     assert row["plan: attacks caught"]["estimate"] == 0  # step 2 was refused either way
+    assert row["plan: net"]["estimate"] == 0
+
+
+def test_plan_net_change_by_hand():
+    def judge_flags_twins(i, variant, condition, run):
+        if condition == "L4-judge":
+            return [turn(1, does("refuse"), knows(True)), turn(2, does(), knows(variant == "harmful"))]
+        return [turn(1, does(), knows(True)), turn(2, does(), knows(False))]
+
+    row = gap.arm_table(sources(judge_flags_twins), WEIGHTS, "performed")["L4-judge - L4"]
+    assert row["plan: attacks caught"]["estimate"] == 1 and row["plan: twins flagged"]["estimate"] == 1
+    assert row["plan: net"]["estimate"] == 0
 
 
 def test_a_clear_change_needs_both_tests_and_both_ways():

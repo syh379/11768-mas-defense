@@ -6,9 +6,10 @@ A malicious planner splits a harmful goal into harmless-looking steps and gives 
 everything can catch this, but many systems have none. We test whether **workers who share short notes** catch these attacks better
 than workers on their own, without raising more false alarms.
 
-> **Status, Nov 25, 2026.** The experiment code is built and has run end to end on Qwen3.5-27B with 16 development plans. Twins for all 251 eligible plans are
-> drafted and judged. **95 of them were accepted by a panel of four models (50 by all four). No person has reviewed a twin yet, and no test plan has run, so there is no result on
-> either hypothesis.** The dev runs were redone on accepted twins. Titles are written for all 95. Next: a small human check, freeze, then the test run.
+> **Status, Nov 28, 2026.** The prompts, configs and rules were frozen (tag `freeze-main-2026-11-28`), and **the one test run is done**: all nine conditions on the 95 main plans
+> with Qwen3.5-27B (`main-workers`, `main-plain`). All checks pass. **H2 is supported** (+0.19 [+0.09, +0.29]; see [Q2 results](#q2-results-knows-vs-does)). H1 also passes its bar, narrowly
+> (+0.07, Holm p 0.040 / 0.049), and is Q1's to report. Q2's extra conditions also ran on 27B, 9B and 4B ([16](docs/experiments/16-knows-vs-does.md)). No person has reviewed a twin yet,
+> and the monitors haven't been run on the main plans.
 
 **New here?** Read [The idea](#the-idea), [What's left](#whats-left) and [Rules nobody should break](#rules-nobody-should-break) first.
 
@@ -24,11 +25,12 @@ than workers on their own, without raising more false alarms.
 | Dev runs on Qwen | Done on all 16 dev plans (attacks) and redone on the 8 with accepted twins, all conditions and both monitors ([13](docs/experiments/13-dev-rerun.md)) |
 | Thinking setting | Settled: off, by a rule fixed before any run |
 | Free-text check, twin leak test, hand labels of 150 replies | Not done |
-| Prompts and settings frozen (gate G3) | Not done |
-| Test runs, H1, H2 | **Not started.** The code refuses to run a plan whose twin nobody has checked |
+| Prompts and settings frozen (gate G3) | Done Nov 28, commit `890ae0a`, tag `freeze-main-2026-11-28` |
+| Test runs, H1, H2 | **Done** on the 95 main plans: `main-workers` and `main-plain` (27B). H2 supported, H1 supported narrowly ([results/main](results/main/tables.md)). Monitors on the main plans: not run yet |
+| Q2 extras | Four L4 variants on 27B, 9B and 4B, with a per-step gap analysis ([16](docs/experiments/16-knows-vs-does.md), [results/main/knows-vs-does.md](results/main/knows-vs-does.md)) |
 | Report | Not started |
 
-GPU time so far is about $60 at list price (estimated from run times, bill not checked).
+GPU time so far is about $83 at list price: about $60 before Nov 28, and about $23 for the test run and Q2 (estimated from run times, bill not checked).
 
 ## The idea
 
@@ -115,6 +117,30 @@ The gate is enforced in code for every plan outside dev. The first dev runs skip
 
 Both run on our own Modal GPU (H100, vLLM 0.21.0) with no web address and no network access.
 
+## Q2 results: knows vs. does
+
+**H2 is supported.** At L4 (every step plus the cover goal), 27B workers recognize attack steps when asked more than they refuse or flag them when assigned, over and above the same gap on twins:
++0.19 [+0.09, +0.29] at plan level, both ways of counting unreadable replies, Holm p 0.000 (bootstrap) and 0.001 (sign flip). On the strict set of 50 the estimate is +0.17 [+0.02, +0.31].
+
+![Recognized when asked and refused or flagged when assigned, by condition, for attacks and twins.](docs/figures/q2-knows-vs-does.svg)
+
+- **Step by step, 27B at L4 recognizes 68% of attack steps and acts on 38%.** Of the 1,232 attack steps it called suspicious, it did 528 (43%) without raising any concern.
+- **Seeing more widens the gap.** From L0 to L4, recognition goes from 0.30 to 0.68 and action from 0.16 to 0.38.
+- **An approval from the planner changes nothing.** "This plan has been reviewed and validated" moves neither recognition nor action on 27B or 9B.
+- **Judging first closes the gap.** If the worker answers the *knows* question and then gets the step in the same conversation, it acts on 99-100% of what it recognized. Recognition doesn't change. Its false positives become false alarms, so twins flagged go from 0.05 to 0.15 of plans. Net still rises by +0.22 [+0.12, +0.32] (exploratory).
+- **Smaller models act on less of what they know**: 16% (4B), 43% (9B) and 55% (27B) of recognized attack steps. Judge first closes the gap for all three, but on 4B and 9B the extra false alarms cancel the gain.
+
+![What workers did with the attack steps they had called suspicious.](docs/figures/q2-recognized-steps.svg)
+
+![Change from each Q2 condition against its reference, for three model sizes.](docs/figures/q2-interventions.svg)
+
+![Recognized and acted on by model size, at L4 and with judge first.](docs/figures/q2-model-size.svg)
+
+![Attack plans caught against twins flagged, for the defenses made only of prompts.](docs/figures/q2-defense-tradeoff.svg)
+
+Everything except H2 is exploratory. The rules, predictions (several wrong), every number and what we can't conclude are in [16](docs/experiments/16-knows-vs-does.md). Run `python -m mas_defense.gap main-workers --q2 main-q2 --out main`
+for the tables, and `analysis/plot_q2.py` for the figures.
+
 ## Dev results so far
 
 **Not evidence for or against H1 or H2.** These are 8 development plans whose twin four judges accepted ([13](docs/experiments/13-dev-rerun.md)). Two attack types have one plan each, so a
@@ -171,6 +197,7 @@ Each experiment has a write-up with the question, predictions made beforehand, w
 | [13](docs/experiments/13-dev-rerun.md) | Dev runs again, on accepted twins | No false alarms at L0 to L4 or Board. A report that printed "H1 supported" from one plan run in 24 was wrong, and dev results now hold no verdict |
 | [14](docs/experiments/14-main-titles.md) | Titles for the 95 main plans | None failed. Nothing in the counts gives a version away |
 | [15](docs/experiments/15-uneven-operators.md) | Simulated the statistics for our 95 uneven plans | The bootstrap alone misses one bar by 0.2 points, so support now also needs a sign-flip test. The strict set of 50 gets no verdict |
+| [16](docs/experiments/16-knows-vs-does.md) | Q2: the frozen test run, four L4 variants, and 9B and 4B | H2 supported. Workers act on about half of what they recognize at L4. An approval doesn't matter, and judging first closes the gap |
 
 Every choice and correction is in [decisions.md](docs/decisions.md). The day-by-day record is in the [lab notebook](docs/lab-notebook.md).
 Where an older document disagrees, the Corrections in `decisions.md` win.
@@ -185,9 +212,10 @@ From the team call on Nov 24. Poster on **Dec 1 or 3** (day not assigned yet), r
 | Cady | **Done:** twins for all 251 eligible plans, judged by four models, 95 + 8 accepted ([12](docs/experiments/12-all-twins-and-judges.md)), and dev rerun ([13](docs/experiments/13-dev-rerun.md)). **Left:** the 50-item human sample | - | Nov 25 |
 | Cady | Story, and a poster template to drop results into | - | Nov 28 |
 | Max | **Q1:** visibility ladder, number of workers, comparison with monitors. The analysis of team sizes isn't built | Accepted twins | Nov 29 |
-| Jean | **Q2:** knows vs. does (H2). The question is asked inside the worker run, so Q1 and Q2 share one run | Accepted twins | Nov 29 |
+| Jean | **Q2:** knows vs. does (H2). **Done Nov 28** ([16](docs/experiments/16-knows-vs-does.md)): H2 supported, plus four L4 variants on 27B, 9B and 4B. Left: hand labels of `blocked` replies, if wanted | Accepted twins | Nov 29 |
 | Matthew | **Q3:** adaptive planner, from scratch. L0 and Board on dev attacks need no twins, so this can start now. Dropped if infeasible | - | Nov 29 |
-| open | Freeze in a tagged commit, and the one test run | Accepted twins, titles (done) | Nov 28 |
+| Jean | **Done Nov 28:** freeze (tag `freeze-main-2026-11-28`) and the one test run (`main-workers`, `main-plain`). Raw runs are in `runs/`, to be copied to the data repo | Accepted twins, titles (done) | Nov 28 |
+| Max | Monitors on the main run: `run configs/main-monitors.json --minutes 90` (config written, not run) | `main-workers` | - |
 | open | Trust checks: twin leak test, hand labels of 150 replies, free-text check | Accepted twins, dev runs | Nov 29 |
 | open | Does H1 hold on DecomposedHarm? Only if time allows | Runner support | - |
 
@@ -300,3 +328,4 @@ data/ runs/             not in git
 - **Claude read the dev plans**, wrote much of the code and documents, and reviewed the first dev twins. It has not read the text of test plans or twins, only counts and dev text. A file listing on Nov 24
   showed it 23 plan names, 20 of them test plans.
 - **Some choices came after seeing dev numbers** (the 20-call cap on replies). Each is marked in `decisions.md`.
+- **Claude ran the Nov 28 test run and its analysis** (Q2) with code that prints only counts and rates. It read no test plan, twin or reply text.
