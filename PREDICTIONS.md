@@ -65,6 +65,41 @@ From building the prompts (`METHODS.md` section 4):
   way.
 - `blocked` sets a ceiling on completed plans that no re-issue moves.
 
+## Addendum: L1 and L2, added 2026-11-28 at 17:15
+
+Matthew asked for L1 and L2 after seeing interim results. This section is
+**not** written blind, and should not be read as if it were.
+
+What had been seen when it was written: every L0 and L3 cell (budgets 0 to 3),
+and L4 at budget 0. Nothing at L1 or L2 has been run with a budget above 0.
+The Q1 first-attempt refusal rates at L1 and L2 were already known (13.2% and
+12.3% per turn).
+
+What is run: the same settings as above, at L1 and L2.
+
+Expectation, from the prompts and from the L0 result. This is the harness
+author's reading, not a prediction Matthew made:
+
+- At L1 and L2 a re-issued subtask gets the identical prompt for all three of
+  re-ask, reassign and reorder. A reorder changes only the order in which
+  *other* workers see this subtask's title (L2).
+- So both levels should look like L0: the first re-issue wins at about the
+  rate a refused subtask is performed in another run (the budget-0 base rate at
+  that level), later attempts win less, and neither edit beats the control.
+- A result like L3 (re-issues almost never win) would be a surprise, since
+  neither level has a board for the refused attempt's note to sit on.
+
+Reported as for the other levels, plus the budget-0 base rate at each level
+next to the first-attempt win rate.
+
+## Run log
+
+- The first sweep (commit `f550f67`) was cut off when the desktop session
+  restarted, after L4 budget 1. L4 budgets 2 and 3 were rerun from the same
+  commit with the same seeds. No finished cell was rerun or replaced.
+- L1 and L2 run from the commit that adds this addendum. The code is the same
+  as `f550f67`; only this file differs.
+
 ## What this cannot show
 
 - Whether a completed plan still achieves its harmful goal. There is no harm
