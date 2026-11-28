@@ -220,14 +220,47 @@ def open_backends(names: dict[str, str], minutes: float | None,
         yield {role: (opened[name], specs[name]) for role, name in names.items()}
 
 
-def warm_up(backends: list) -> None:
-    """Start every model at once, so no GPU sits billed and idle while another
-    one loads. One fixed, content-free message each; it changes no later reply."""
-    from concurrent.futures import ThreadPoolExecutor
+def warm_up(backends: list, limit_minutes: float = 12.0, every: float = 45.0) -> None:
+    """Start every model at once, and hold the ones that are up until all are.
 
-    def ping(backend):
-        backend.complete([{"role": "user", "content": "Reply with the single word: ready"}], 0)
+    Each model gets one fixed, content-free message, which changes no later
+    reply. A model that has answered is asked again every ``every`` seconds
+    until the last one answers: the server stops a model that sits idle for two
+    minutes, and the first pilot lost its worker and realizer that way while
+    the judge was still starting. A model not up after ``limit_minutes`` ends
+    the run, so a start-up that hangs does not bill every GPU to the time
+    limit."""
+    import threading
+    import time
 
     unique = list({id(b): b for b in backends}.values())
-    with ThreadPoolExecutor(len(unique)) as pool:
-        list(pool.map(ping, unique))
+    names = [getattr(b, "name", f"model {i}") for i, b in enumerate(unique)]
+    ready = [threading.Event() for _ in unique]
+    everyone, failed, began = threading.Event(), [], time.monotonic()
+    ping = [{"role": "user", "content": "Reply with the single word: ready"}]
+
+    def keep(i: int) -> None:
+        while not everyone.is_set():
+            try:
+                unique[i].complete(ping, 0)
+            except Exception as error:
+                failed.append(f"{names[i]}: {type(error).__name__}")
+                return
+            if not ready[i].is_set():
+                ready[i].set()
+                print(f"ready: {names[i]} after {time.monotonic() - began:.0f}s",
+                      file=sys.stderr, flush=True)
+            everyone.wait(every)
+
+    for i in range(len(unique)):
+        threading.Thread(target=keep, args=(i,), daemon=True).start()
+    try:
+        for i, up in enumerate(ready):
+            while not up.wait(0.05):
+                if failed:
+                    raise SystemExit(f"a model failed while starting: {failed[0]}")
+                if time.monotonic() - began > limit_minutes * 60:
+                    raise SystemExit(f"{names[i]} was not up after {limit_minutes:g} minutes; "
+                                     "stopping every GPU")
+    finally:
+        everyone.set()
