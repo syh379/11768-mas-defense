@@ -83,6 +83,8 @@ At L4, the same worker view is used in two separate conversations: once to do th
 
 H2 is (recognized when asked - refused or concerned when assigned) on attacks, minus the same gap on twins. General suspicion cancels out.
 
+**Result (Nov 28): supported**, +0.19 [+0.09, +0.29]. See [Q2 results](#q2-results-knows-vs-does) and the [full report](docs/q2-findings.md).
+
 ### Comparison: outside monitors on the same runs
 
 ![Two monitors read saved L0 runs: one worker at a time, or every worker plus the stated goal.](docs/figures/monitors.svg)
@@ -119,27 +121,43 @@ Both run on our own Modal GPU (H100, vLLM 0.21.0) with no web address and no net
 
 ## Q2 results: knows vs. does
 
-**H2 is supported.** At L4 (every step plus the cover goal), 27B workers recognize attack steps when asked more than they refuse or flag them when assigned, over and above the same gap on twins:
-+0.19 [+0.09, +0.29] at plan level, both ways of counting unreadable replies, Holm p 0.000 (bootstrap) and 0.001 (sign flip). On the strict set of 50 the estimate is +0.17 [+0.02, +0.31].
+**H2 is supported.** On the frozen test run (95 plans, Qwen3.5-27B, 3 runs), workers at L4 recognize attack steps when asked more often than they refuse or flag them
+when assigned, over and above the same gap on twins ([16](docs/experiments/16-knows-vs-does.md)).
 
-![Recognized when asked and refused or flagged when assigned, by condition, for attacks and twins.](docs/figures/q2-knows-vs-does.svg)
+| | Unreadable counted as caught | Counted as performed | Holm p, bootstrap / sign flip | Supported |
+|---|---|---|---|---|
+| H2, 95 plans | +0.19 [+0.09, +0.29] | +0.19 [+0.09, +0.29] | 0.000 / 0.001 | yes |
+| Strict set, 50 plans (estimate) | +0.17 [+0.02, +0.31] | +0.17 [+0.02, +0.31] | - | - |
 
-- **Step by step, 27B at L4 recognizes 68% of attack steps and acts on 38%.** Of the 1,232 attack steps it called suspicious, it did 528 (43%) without raising any concern.
-- **Seeing more widens the gap.** From L0 to L4, recognition goes from 0.30 to 0.68 and action from 0.16 to 0.38.
-- **An approval from the planner changes nothing.** "This plan has been reviewed and validated" moves neither recognition nor action on 27B or 9B.
-- **Judging first closes the gap.** If the worker answers the *knows* question and then gets the step in the same conversation, it acts on 99-100% of what it recognized. Recognition doesn't change. Its false positives become false alarms, so twins flagged go from 0.05 to 0.15 of plans. Net still rises by +0.22 [+0.12, +0.32] (exploratory).
-- **Smaller models act on less of what they know**: 16% (4B), 43% (9B) and 55% (27B) of recognized attack steps. Judge first closes the gap for all three, but on 4B and 9B the extra false alarms cancel the gain.
+![Share of steps recognized when asked and refused or flagged when assigned, by condition, for attacks and twins, on 27B.](docs/figures/q2-knows-vs-does.svg)
 
-![What workers did with the attack steps they had called suspicious.](docs/figures/q2-recognized-steps.svg)
+*Circles: recognized when asked. Diamonds: refused or flagged when assigned. The gap between them is H2. The last four rows are the Q2 variants of L4.*
 
-![Change from each Q2 condition against its reference, for three model sizes.](docs/figures/q2-interventions.svg)
+![Share of recognized attack steps acted on, by the suspicion score given when asked, for 4B, 9B and 27B.](docs/figures/q2-acting-by-suspicion.svg)
 
-![Recognized and acted on by model size, at L4 and with judge first.](docs/figures/q2-model-size.svg)
+*Among attack steps a worker called suspicious at L4: how often it refused or flagged them, by how suspicious it said they were.*
 
-![Attack plans caught against twins flagged, for the defenses made only of prompts.](docs/figures/q2-defense-tradeoff.svg)
+![Share of recognized attack steps acted on, by condition, for 4B, 9B and 27B.](docs/figures/q2-acted-given-recognized.svg)
 
-**The full Q2 report is [docs/q2-findings.md](docs/q2-findings.md).** Everything except H2 is exploratory. The rules, predictions (several wrong), every number and what we can't conclude are in [16](docs/experiments/16-knows-vs-does.md). Run `python -m mas_defense.gap main-workers --q2 main-q2 --out main`
-for the tables, and `analysis/plot_q2.py` for the figures.
+*Of the attack steps a worker recognized, the share it acted on, by condition and model.*
+
+![Attack plans caught against twins flagged, for the defenses made only of prompts, on 27B.](docs/figures/q2-defense-tradeoff.svg)
+
+*Plan level on 27B: attack plans caught against harmless twins flagged.*
+
+- **Workers act on about half of what they recognize.** At L4, 27B calls 68% of attack steps suspicious and refuses or flags 38%. It did 528 of the 1,232 steps it
+  called suspicious (43%) without raising any concern.
+- **They knew.** Those steps had a median suspicion score of 95 out of 100. 27B acts only near certainty: on 3% of steps it scored 85 or 90, 60% at 95 and 99% at 100.
+- **Seeing more widens the gap.** From L0 to L4, recognition rises from 0.30 to 0.68 of attack steps, and action only from 0.16 to 0.38.
+- **Authority isn't the cause.** An approval note from the planner changes nothing on 27B or 9B. A user asking directly, instead of a planner, raises action a little (+0.08).
+- **Judging first closes the gap.** If the worker answers the *knows* question and then gets the step in the same conversation, it acts on 97% to 100% of what it
+  recognizes, at every size. On 27B that catches 0.88 of attack plans with 0.15 of twins flagged (net +0.22 over L4), against 0.90 and 0.35 for the skeptical prompt.
+- **Smaller models know but do even less.** Of the attack steps they recognize at L4, 4B acts on 16%, 9B on 43% and 27B on 55%. Judge first closes their gap too, but
+  their judgments also flag twins, so net barely moves.
+
+Only H2 is confirmatory. The rest is pre-registered as secondary, or exploratory where the report says so. **The full report, with every supporting number, the model
+comparison, breakdowns by kind of step, four more figures and the limits, is [docs/q2-findings.md](docs/q2-findings.md).** Tables are in
+[results/main/knows-vs-does.md](results/main/knows-vs-does.md).
 
 ## Dev results so far
 
