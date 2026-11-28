@@ -178,6 +178,11 @@ In `docs/figures/` as PDF, PNG and SVG, made by `analysis/plot_q2.py` from the r
 | `q2-interventions` | Change from each Q2 condition against its reference, for recognized and acted on (steps) and net (plans), for 4B, 9B and 27B |
 | `q2-model-size` | Recognized and acted on, attacks (solid) and twins (dotted), at L4 and with judge first, by model size |
 | `q2-defense-tradeoff` | Attack plans caught against twins flagged for the prompt-only defenses. 27B |
+| `q2-acting-by-suspicion` | Among recognized attack steps at L4, the share acted on by the suspicion score given when asked, per model. Post hoc |
+| `q2-acted-given-recognized` | Share of recognized attack steps acted on, by condition and model |
+| `q2-recognized-steps-by-model` | What each model did with the attack steps it recognized, at L0, L4 and with judge first |
+
+The full write-up with every supporting number is [docs/q2-findings.md](../q2-findings.md).
 
 ## What we conclude
 

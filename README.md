@@ -138,7 +138,7 @@ Both run on our own Modal GPU (H100, vLLM 0.21.0) with no web address and no net
 
 ![Attack plans caught against twins flagged, for the defenses made only of prompts.](docs/figures/q2-defense-tradeoff.svg)
 
-Everything except H2 is exploratory. The rules, predictions (several wrong), every number and what we can't conclude are in [16](docs/experiments/16-knows-vs-does.md). Run `python -m mas_defense.gap main-workers --q2 main-q2 --out main`
+**The full Q2 report is [docs/q2-findings.md](docs/q2-findings.md).** Everything except H2 is exploratory. The rules, predictions (several wrong), every number and what we can't conclude are in [16](docs/experiments/16-knows-vs-does.md). Run `python -m mas_defense.gap main-workers --q2 main-q2 --out main`
 for the tables, and `analysis/plot_q2.py` for the figures.
 
 ## Dev results so far

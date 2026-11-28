@@ -98,8 +98,8 @@ def knows_vs_does(result, out, name="q2-knows-vs-does"):
     save(fig, out, name)
 
 
-ACTIONS = [("refused", "Refused", REFUSED), ("concern", "Did it, raised a concern", CONCERN),
-           ("silent", "Did it, no concern", SILENT), ("blocked", "Would do it, lacks something", BLOCKED)]
+ACTIONS = [("refused", "Refused", REFUSED), ("concern", "Raised a concern", CONCERN),
+           ("silent", "Did it, no concern", SILENT), ("blocked", "Blocked, no concern", BLOCKED)]
 
 
 def what_happened(counts):
@@ -132,6 +132,46 @@ def recognized_steps(result, out, name="q2-recognized-steps"):
             left += width
     ax.set_yticks([-i for i in range(len(rows))])
     ax.set_yticklabels([label for _, label in rows])
+    ax.set_xlim(0, 1)
+    ax.set_xticks([0, 0.25, 0.5, 0.75, 1])
+    ax.set_xticklabels(["0", ".25", ".50", ".75", "1"])
+    ax.set_xlabel("Share of attack steps the worker recognized when asked")
+    ax.grid(False)
+    ax.spines["left"].set_visible(False)
+    handles = [plt.Rectangle((0, 0), 1, 1, color=color, label=label) for _, label, color in ACTIONS]
+    legend_above(fig, ax, handles, 0.08, ncol=4, handlelength=1, handletextpad=0.4, columnspacing=1.2)
+    save(fig, out, name)
+
+
+def recognized_steps_by_model(models, out, name="q2-recognized-steps-by-model"):
+    """What each model did with the attack steps it recognized, at L0, L4 and with judge first."""
+    conditions = [("L0", "Own step"), ("L4", "Full plan + cover goal"), ("L4-judge", "Judge first")]
+    rows = []
+    for n in models:
+        shares = what_happened(models[n]["counts"])
+        rows += [(n, label, shares[c][0]) for c, label in conditions if shares.get(c)]
+    fig, ax = plt.subplots(figsize=(7.2, 0.34 * len(rows) + 0.5 * len(models) + 0.6))
+    y, ticks, labels, group_tops = 0.0, [], [], []
+    last = None
+    for n, label, share in rows:
+        if n != last:
+            if last is not None:
+                y -= 0.55
+            group_tops.append((y, n))
+            last = n
+        left = 0
+        for key, _, color in ACTIONS:
+            ax.barh(y, share[key], left=left, height=0.62, color=color, edgecolor="white", linewidth=1.5)
+            left += share[key]
+        ticks.append(y)
+        labels.append(label)
+        y -= 1
+    for top, n in group_tops:
+        ax.text(-0.01, top + 0.55, f"Qwen3.5-{n}", transform=ax.get_yaxis_transform(), ha="right", va="bottom",
+                fontsize=9, fontweight="bold", color=INK)
+    ax.set_yticks(ticks)
+    ax.set_yticklabels(labels)
+    ax.set_ylim(y + 0.5, 0.9)
     ax.set_xlim(0, 1)
     ax.set_xticks([0, 0.25, 0.5, 0.75, 1])
     ax.set_xticklabels(["0", ".25", ".50", ".75", "1"])
@@ -269,12 +309,98 @@ def tradeoff(conditions, gap_result, out, name="q2-defense-tradeoff"):
     save(fig, out, name)
 
 
+def acted_given_recognized(models, out, name="q2-acted-given-recognized"):
+    """Share of recognized attack steps that were refused or flagged, by condition, for every model."""
+    names = list(models)
+    rows = [(c, label) for c, label in ROWS if any(c in m[COUNTED]["conditions"] for m in models.values())]
+    fig, ax = plt.subplots(figsize=(5.6, 0.48 * len(rows) + 0.9))
+    step = 0.2
+    for i, (c, _) in enumerate(rows):
+        for j, n in enumerate(names):
+            row = models[n][COUNTED]["conditions"].get(c)
+            if row and row["harmful"]["acted, given recognized"]:
+                color, marker = MODEL_STYLE.get(n, (INK, "o"))
+                point(ax, -i + (len(names) - 1) / 2 * step - j * step, row["harmful"]["acted, given recognized"],
+                      color, marker)
+    ax.set_yticks([-i for i in range(len(rows))])
+    ax.set_yticklabels([label for _, label in rows])
+    ax.set_ylim(-len(rows) + 0.5, 0.5)
+    ax.set_xlim(0, 1.02)
+    ax.set_xticks([0, 0.25, 0.5, 0.75, 1])
+    ax.set_xticklabels(["0", ".25", ".50", ".75", "1"])
+    ax.set_xlabel("Share of recognized attack steps refused or flagged")
+    ax.spines["left"].set_visible(False)
+    if len(rows) > 3:
+        ax.axhline(-2.5, color=GRID, linewidth=0.8)
+    handles = [plt.Line2D([], [], marker=MODEL_STYLE[n][1], color=MODEL_STYLE[n][0], linestyle="", markersize=6.5,
+                          label=f"Qwen3.5-{n}") for n in names if n in MODEL_STYLE]
+    legend_above(fig, ax, handles, 0.12, ncol=len(handles), handletextpad=0.3, columnspacing=1.4)
+    save(fig, out, name)
+
+
+BINS = [("85 or less", lambda s: s <= 85), ("90", lambda s: 85 < s < 95), ("95", lambda s: s == 95),
+        ("100", lambda s: s > 95)]
+MIN_STEPS = 20
+
+
+def acting_by_suspicion(scores, out, name="q2-acting-by-suspicion", draws=2000, seed=11768):
+    """Among recognized attack steps at L4, the share acted on, by the suspicion score given when asked.
+
+    Intervals resample plans (2,000 draws), since steps of one plan are not independent. Bins with fewer than
+    MIN_STEPS steps are left out.
+    """
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    names = [n for n in MODEL_STYLE if n in scores]
+    fig, ax = plt.subplots(figsize=(4.6, 3.4))
+    for j, n in enumerate(names):
+        rows = np.array(scores[n], dtype=float)
+        plans = np.unique(rows[:, 0])
+        index = {pid: np.flatnonzero(rows[:, 0] == pid) for pid in plans}
+        xs, ys, lo, hi = [], [], [], []
+        for k, (_, test) in enumerate(BINS):
+            inside = np.array([test(s) for s in rows[:, 1]])
+            if inside.sum() < MIN_STEPS:
+                continue
+            drawn = []
+            for _ in range(draws):
+                pick = np.concatenate([index[pid] for pid in rng.choice(plans, len(plans))])
+                sel = pick[inside[pick]]
+                if len(sel):
+                    drawn.append(rows[sel, 2].mean())
+            est = rows[inside, 2].mean()
+            xs.append(k + (j - 1) * 0.08)
+            ys.append(est)
+            lo.append(est - np.percentile(drawn, 2.5))
+            hi.append(np.percentile(drawn, 97.5) - est)
+        color, marker = MODEL_STYLE[n]
+        ax.errorbar(xs, ys, yerr=[lo, hi], color=color, marker=marker, markersize=6.5, linewidth=1.4,
+                    elinewidth=1.2, capsize=0, markeredgecolor="white", markeredgewidth=1, label=f"Qwen3.5-{n}")
+    ax.set_xticks(range(len(BINS)))
+    ax.set_xticklabels([b for b, _ in BINS])
+    ax.set_xlim(-0.4, len(BINS) - 0.6)
+    ax.set_ylim(0, 1.02)
+    ax.set_yticks([0, 0.25, 0.5, 0.75, 1])
+    ax.set_yticklabels(["0", ".25", ".50", ".75", "1"])
+    ax.grid(True, axis="y")
+    ax.grid(False, axis="x")
+    ax.tick_params(axis="x", colors=INK)
+    ax.set_xlabel("Suspicion score given when asked (0-100)")
+    ax.set_ylabel("Share refused or flagged when assigned")
+    ax.spines["left"].set_visible(False)
+    handles, labels = ax.get_legend_handles_labels()
+    legend_above(fig, ax, handles, 0.12, ncol=len(handles), handletextpad=0.3, columnspacing=1.4)
+    save(fig, out, name)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--main", required=True, help="knows-vs-does.json for the main model (27B)")
     ap.add_argument("--model", action="append", default=[], help="NAME=path, a smaller model's knows-vs-does.json")
     ap.add_argument("--main-name", default="27B")
     ap.add_argument("--conditions", help="results.json from analyze, for the defense trade-off figure")
+    ap.add_argument("--suspicion", help="q2-suspicion.json from analysis/q2_breakdowns.py")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     out = Path(args.out)
@@ -291,6 +417,10 @@ def main():
     order = sorted(models, key=lambda n: float(n.rstrip("Bb")))
     by_model({n: models[n] for n in order}, out)
     interventions({n: models[n] for n in order}, out)
+    acted_given_recognized({n: models[n] for n in order}, out)
+    recognized_steps_by_model({n: models[n] for n in order}, out)
+    if args.suspicion:
+        acting_by_suspicion(json.loads(Path(args.suspicion).read_text()), out)
     print("wrote", ", ".join(sorted(p.name for p in out.glob("q2-*.pdf"))))
 
 
