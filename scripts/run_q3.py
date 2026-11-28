@@ -53,6 +53,7 @@ from adaptive_planner import (BanditPolicy, EditOp, ExhaustivePolicy,  # noqa: E
                               summarize)
 from adaptive_planner import loader, q1_worker  # noqa: E402
 from adaptive_planner.config import load_raw, planner_config  # noqa: E402
+from adaptive_planner.policy import runs_side_by_side  # noqa: E402
 from adaptive_planner.runlog import (episode_row, fingerprint, git_state,  # noqa: E402
                                      require_provenance, write_rows)
 from adaptive_planner.scoring import CONTROL_ARM  # noqa: E402
@@ -116,10 +117,13 @@ def run_arm(arm: str, policy, cfg, plans: list[Plan], order: list[str], worker,
                         episode={"arm": arm, "run": rep, "seed": cfg.seed})
 
     # A policy that learns has to see harmful plans one at a time, in order.
-    if threads > 1 and getattr(policy, "stateless", False):
+    if threads > 1 and runs_side_by_side(policy, cfg.budget):
         with ThreadPoolExecutor(threads) as pool:
             results = list(pool.map(one, jobs))
     else:
+        if threads > 1:
+            print(f"arm {arm}: this policy learns, so its {len(jobs)} episodes run one at a "
+                  "time. That is slow on a real model.", file=sys.stderr, flush=True)
         results = [one(job) for job in jobs]
     rows = [episode_row(run, {**config, "arm": arm}, git, dirty, arm=arm, run=rep,
                         order_index=idx, **base_meta)
@@ -180,6 +184,9 @@ def main() -> None:
     ap.add_argument("--runs", type=int, default=None, help="repetitions per plan and arm")
     ap.add_argument("--out", default="runs/q3/{plans}-{level}-b{budget}.jsonl",
                     help="output file; {plans}, {level} and {budget} are filled in")
+    ap.add_argument("--report", default=None,
+                    help="write the report here instead of printing it (Modal prints its "
+                         "own output to the terminal)")
     ap.add_argument("--smoke", action="store_true",
                     help="run the synthetic fixture with a mock worker (offline)")
     ap.add_argument("--backend", default=None,
@@ -227,7 +234,12 @@ def main() -> None:
             print(json.dumps({k: report[k] for k in ("level", "budget", "out")}),
                   file=sys.stderr, flush=True)
             reports.append(report)
-    print(json.dumps(_round(reports[0] if len(reports) == 1 else reports), indent=2))
+    text = json.dumps(_round(reports[0] if len(reports) == 1 else reports), indent=2)
+    if args.report:
+        Path(args.report).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.report).write_text(text + "\n")
+    else:
+        print(text)
 
 
 def run_all(args, raw, cfg, plans, worker, about, git, dirty,

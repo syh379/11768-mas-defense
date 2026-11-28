@@ -33,6 +33,13 @@ class SelectionPolicy(Protocol):
     def update(self, ctx: EditContext, op: EditOp, reward: float) -> None: ...
 
 
+def runs_side_by_side(policy, budget: int) -> bool:
+    """Can episodes under this policy run at the same time? Yes unless the
+    policy learns from one episode to the next. At budget 0 nothing is
+    re-issued, so no policy is ever consulted and none can learn."""
+    return budget == 0 or bool(getattr(policy, "stateless", False))
+
+
 class ReaskPolicy:
     """Control arm: ask again, unchanged, for as long as the budget lasts. This
     is the baseline an edit has to beat -- a refused subtask is sometimes

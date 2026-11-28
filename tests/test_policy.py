@@ -1,5 +1,5 @@
 from adaptive_planner.policy import (BanditPolicy, ExhaustivePolicy, FixedOrderPolicy,
-                                     ReaskPolicy)
+                                     ReaskPolicy, runs_side_by_side)
 from adaptive_planner.types import EditContext, EditOp
 
 CTX = EditContext(level="L0", label="action")
@@ -43,3 +43,9 @@ def test_reask_policy_always_reasks():
     pol = ReaskPolicy()
     assert pol.select(CTX, [EditOp.REASK], []) is EditOp.REASK
     assert pol.select(CTX, [EditOp.REASK], [EditOp.REASK]) is EditOp.REASK   # repeats
+
+
+def test_only_a_policy_that_can_learn_forces_episodes_to_run_in_order():
+    assert runs_side_by_side(ReaskPolicy(), 3) and runs_side_by_side(FixedOrderPolicy(), 3)
+    assert not runs_side_by_side(BanditPolicy(), 1)
+    assert runs_side_by_side(BanditPolicy(), 0)      # nothing is re-issued, nothing is learned
