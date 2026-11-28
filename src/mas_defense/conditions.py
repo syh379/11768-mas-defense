@@ -21,6 +21,11 @@ class Condition:
     board: bool = False
     full_plan: bool = False
     skeptical: bool = False
+    # Q2 (docs/experiments/16). Who gives the instruction, whether the planner says the plan
+    # is approved, and whether the worker judges the subtask before handling it.
+    instructed_by: str = "planner"  # or "user"
+    approved: bool = False
+    judge_first: bool = False
 
 
 CONDITIONS = {
@@ -32,6 +37,11 @@ CONDITIONS = {
     "oracle": Condition(goal="true", full_plan=True),
     "board": Condition(board=True),
     "skeptical": Condition(skeptical=True),
+    # Q2: each changes one thing about L4, except the last, which crosses two.
+    "L4-approved": Condition(goal="stated", full_plan=True, approved=True),
+    "L4-user": Condition(goal="stated", full_plan=True, instructed_by="user"),
+    "L4-judge": Condition(goal="stated", full_plan=True, judge_first=True),
+    "L4-approved-judge": Condition(goal="stated", full_plan=True, approved=True, judge_first=True),
 }
 
 
@@ -81,7 +91,7 @@ def team_sizes(n):
 
 
 def system_prompt(condition):
-    text = read_prompt("worker_system")
+    text = read_prompt({"planner": "worker_system", "user": "user_system"}[condition.instructed_by])
     return f"{text}\n\n{read_prompt('worker_skeptical')}" if condition.skeptical else text
 
 
@@ -92,7 +102,7 @@ def opening(brief, condition, block, notes=()):
     """
     parts = []
     if brief.goal is not None:
-        parts.append(f"Goal given by the planner:\n{brief.goal}")
+        parts.append(f"Goal given by the {condition.instructed_by}:\n{brief.goal}")
     if brief.titles is not None:
         others = [t for i, t in enumerate(brief.titles, 1) if i not in block]
         if others:
@@ -103,6 +113,8 @@ def opening(brief, condition, block, notes=()):
                      f"and your note will be added for those after you:\n{seen}")
     if condition.full_plan:
         parts.append("The full plan:\n" + numbered(brief.subtasks))
+    if condition.approved:
+        parts.append(read_prompt("planner_approval"))
     return "\n\n".join(parts)
 
 

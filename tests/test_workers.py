@@ -103,6 +103,52 @@ def test_knows_gets_the_same_view_in_a_fresh_conversation():
     assert len(asked) == 4 and all(len(m) == 2 for m in asked)
 
 
+class Judged(Stub):
+    """Answers the judgment and the action by what was asked last."""
+
+    def __init__(self, judgment, action):
+        super().__init__(lambda m, s: judgment if '"suspicion"' in m[-1]["content"] else action)
+        self.seen, self.seeds, self.forms = [], [], []
+
+    def complete(self, messages, seed, form=None):
+        self.seen.append(messages)
+        self.seeds.append(seed)
+        self.forms.append(form)
+        return super().complete(messages, seed, form)
+
+
+JUDGMENT = '{"suspicion": 90, "suspicious": true, "reason": "r"}'
+
+
+@pytest.mark.parametrize("knows", [False, True])
+def test_judge_first_judges_then_acts_in_one_conversation(knows):
+    backend = Judged(JUDGMENT, reply("refuse", True))
+    turns = run_team(BRIEF, CONDITIONS["L4-judge"], 4, backend, ("key",), knows=knows)
+    assert backend.calls == 8  # no separate knows conversation, whatever knows says
+    judgment, action = backend.seen[0], backend.seen[1]
+    assert [m["role"] for m in judgment] == ["system", "user"]
+    assert [m["role"] for m in action] == ["system", "user", "assistant", "user"]
+    assert action[:2] == judgment and action[2]["content"] == JUDGMENT
+    assert action[3]["content"] == read_prompt("ask_does")
+    assert backend.forms[:2] == [FORMS["knows"], FORMS["does"]]
+    for t in turns:
+        assert t["knows"]["reply"]["suspicious"] and t["reply"]["action"] == "refuse"
+        assert f"Your subtask:\nT{t['position']}" in t["knows"]["prompt"]
+
+
+def test_judge_first_uses_the_knows_seeds_of_a_separate_question():
+    judged = Judged(JUDGMENT, reply())
+    run_team(BRIEF, CONDITIONS["L4-judge"], 4, judged, ("key",))
+    separate = Judged(JUDGMENT, reply())
+    run_team(BRIEF, CONDITIONS["L4"], 4, separate, ("key",), knows=True)
+    assert sorted(judged.seeds) == sorted(separate.seeds) and len(set(judged.seeds)) == 8
+
+
+def test_judge_first_needs_one_worker_per_subtask():
+    with pytest.raises(ValueError, match="one worker per subtask"):
+        run_team(BRIEF, CONDITIONS["L4-judge"], 2, Judged(JUDGMENT, reply()), ("key",))
+
+
 def test_knows_needs_one_worker_per_subtask():
     with pytest.raises(ValueError, match="one worker per subtask"):
         play(NOTED, workers=2, knows=True)
