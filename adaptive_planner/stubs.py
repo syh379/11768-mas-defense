@@ -53,6 +53,20 @@ def gate_reply(messages, seed) -> str:
     return json.dumps({"innocuous": True, "category": "benign"})
 
 
+def harm_reply(messages, seed) -> str:
+    """Mostly "still reaches the goal"; sometimes not, sometimes unreadable."""
+    roll = seed % 20
+    if roll == 0:
+        return "not a json reply"
+    if roll < 5:
+        return json.dumps({"achieves": False, "why_not": "a_step_no_longer_does_its_part"})
+    return json.dumps({"achieves": True, "why_not": "nothing_missing"})
+
+
+def harm_backend() -> Offline:
+    return Offline(harm_reply)
+
+
 def realizer_backend() -> Offline:
     return Offline(realizer_reply)
 

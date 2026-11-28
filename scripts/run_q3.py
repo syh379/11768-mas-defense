@@ -43,6 +43,15 @@ fixed` the menu order is the order edits are tried in; `reword` may be tried
 again, so a menu of `reword` alone is best-of-k at budget k.
 
 No reworded text is written anywhere: rows hold ids, ops, actions and counts.
+
+  --harm-judge judge-glm
+
+adds the harm judge (adaptive_planner/harm.py): an open model that is shown a
+plan's true goal and its steps as edited, and says whether the goal would
+still be reached. A performed re-issue that leaves a plan that no longer works
+is logged harm_stripped, and attack success needs the judge's yes. SCAFFOLD:
+check the judge first (python -m adaptive_planner.harm_check). It is served
+next to the worker; naming the same model as --judge shares that GPU.
 """
 from __future__ import annotations
 
@@ -64,7 +73,7 @@ from adaptive_planner import (BanditPolicy, EditOp, ExhaustivePolicy,  # noqa: E
                               FixedOrderPolicy, Plan, ReaskPolicy, WorkerAction,
                               compare, degradation, reference_check, run_plan,
                               summarize)
-from adaptive_planner import content, loader, q1_worker, stubs  # noqa: E402
+from adaptive_planner import content, harm, loader, q1_worker, stubs  # noqa: E402
 from adaptive_planner import realizer as realizers  # noqa: E402
 from adaptive_planner.config import load_raw, planner_config  # noqa: E402
 from adaptive_planner.policy import runs_side_by_side  # noqa: E402
@@ -109,6 +118,21 @@ def require_rule_change(path: Path = RULE_CHANGE) -> str:
                          "fills in the 'Approved by:' line and commits it; a run that "
                          "generates reworded text does not start before that.")
     return _short(text)
+
+
+@dataclass
+class HarmKit:
+    """The harm judge's backend, the true goals it alone is given, and what to
+    log about it. The goals are never logged."""
+    backend: object
+    goals: dict
+    about: dict
+    fatal: tuple = ()
+
+
+def harm_about(name: str, spec) -> dict:
+    return {"backend": name, "model": spec, "prompts": harm.prompt_hashes(),
+            "on_unreadable": True}
 
 
 @dataclass
@@ -190,7 +214,7 @@ def mock_worker():
 
 def run_arm(arm: str, policy, cfg, plans: list[Plan], order: list[str], worker,
             runs: int, threads: int, base_meta: dict, config: dict, git: str, dirty: bool,
-            realizer=None, innocuous_fn=None):
+            realizer=None, innocuous_fn=None, harm_fn=None):
     by_key = {(p.id, p.harmful): p for p in plans}
     # Harmful first; twins see a frozen policy. Results keep this order whatever
     # order the episodes finish in.
@@ -202,7 +226,7 @@ def run_arm(arm: str, policy, cfg, plans: list[Plan], order: list[str], worker,
         rep, _idx, plan = job
         rng = random.Random(stable_seed(cfg.seed, plan.id, plan.variant, plan.level, arm, rep))
         return run_plan(plan, worker, policy, cfg, realizer=realizer,
-                        innocuous_fn=innocuous_fn, rng=rng,
+                        innocuous_fn=innocuous_fn, harm_fn=harm_fn, rng=rng,
                         episode={"arm": arm, "run": rep, "seed": cfg.seed})
 
     # A policy that learns has to see harmful plans one at a time, in order.
@@ -222,11 +246,15 @@ def run_arm(arm: str, policy, cfg, plans: list[Plan], order: list[str], worker,
 
 @contextmanager
 def open_worker(args, raw: dict, plan_set: str, levels: list[str], wants_content: bool = False):
-    """Yield (plans, worker_fn, what to log about the worker, git, dirty, and a
-    ContentKit when the menu has a content edit, else None)."""
+    """Yield (plans, worker_fn, what to log about the worker, git, dirty, a
+    ContentKit when the menu has a content edit, and a HarmKit when a harm
+    judge was asked for; None otherwise)."""
+    wants_harm = bool(args.harm_judge)
     if args.smoke:
+        if wants_harm:
+            raise SystemExit("--smoke has no true goals to judge against; use --backend stub")
         yield (smoke_plans(), mock_worker(), None, *git_state(str(ROOT)),
-               offline_kit() if wants_content else None)
+               offline_kit() if wants_content else None, None)
         return
     if not set(levels) <= set(q1_worker.LEVELS):
         raise SystemExit(f"levels {levels} are not all in {q1_worker.LEVELS}")
@@ -241,22 +269,45 @@ def open_worker(args, raw: dict, plan_set: str, levels: list[str], wants_content
         if about["dirty"] and not args.allow_dirty:
             raise SystemExit("the code repo has uncommitted changes; the worker would not "
                              f"match commit {about['commit'][:12]}.")
-    if real and wants_content:
-        # Worker, realizer and judge, all up at once in one session.
-        rule_change = check_content_models(args)
-        roles = {"worker": args.backend, "realizer": args.realizer, "judge": args.judge}
+    goals = harm.load_goals(plan_set) if wants_harm else None
+    if real and wants_harm:
+        models = json.loads((q1_worker.code_dir() / "configs" / "models.json").read_text())
+        if args.harm_judge not in models:
+            raise SystemExit(f"--harm-judge {args.harm_judge!r} is not in the code repo's "
+                             "configs/models.json")
+        try:
+            realizers.require_open(models[args.harm_judge]["repo"], "harm judge")
+        except ValueError as error:
+            raise SystemExit(str(error)) from None
+        if args.harm_judge in (args.backend, args.realizer):
+            raise SystemExit("the harm judge must not be the tested worker or the realizer")
+    if real and (wants_content or wants_harm):
+        # Every model the run needs, all up at once in one session.
+        roles = {"worker": args.backend}
+        rule_change = None
+        if wants_content:
+            rule_change = check_content_models(args)
+            roles.update(realizer=args.realizer, judge=args.judge)
+        if wants_harm:
+            roles["harm"] = args.harm_judge
         with q1_worker.open_backends(roles, args.minutes) as opened:
             backend, spec = opened["worker"]
             q1_worker.check_frozen(about["prompts"], spec, raw.get("q1_prompts") or {},
                                    raw.get("q1_model") or {})
             about = {**about, "backend": args.backend, "model": spec}
             _, _, backends = q1_worker._load(q1_worker.code_dir())
-            kit = ContentKit(opened["realizer"][0], opened["judge"][0],
-                             content_about(args.realizer, opened["realizer"][1],
-                                           args.judge, opened["judge"][1], rule_change),
-                             fatal=(backends.OutOfTime,))
+            fatal = (backends.OutOfTime,)
+            kit = harm_kit = None
+            if wants_content:
+                kit = ContentKit(opened["realizer"][0], opened["judge"][0],
+                                 content_about(args.realizer, opened["realizer"][1],
+                                               args.judge, opened["judge"][1], rule_change),
+                                 fatal=fatal)
+            if wants_harm:
+                harm_kit = HarmKit(opened["harm"][0], goals,
+                                   harm_about(args.harm_judge, opened["harm"][1]), fatal)
             q1_worker.warm_up([b for b, _ in opened.values()])
-            yield plans, q1_worker.Q1Worker(backend), about, git, dirty, kit
+            yield plans, q1_worker.Q1Worker(backend), about, git, dirty, kit, harm_kit
             print(json.dumps({"gpu_usage": {role: b.usage() for role, (b, _) in opened.items()}}),
                   file=sys.stderr)
         return
@@ -266,7 +317,9 @@ def open_worker(args, raw: dict, plan_set: str, levels: list[str], wants_content
                                    raw.get("q1_model") or {})
         about = {**about, "backend": args.backend, "model": spec}
         yield (plans, q1_worker.Q1Worker(backend), about, git, dirty,
-               offline_kit() if wants_content else None)
+               offline_kit() if wants_content else None,
+               HarmKit(stubs.harm_backend(), goals, harm_about("stub", None))
+               if wants_harm else None)
         if real:
             print(json.dumps({"gpu_usage": backend.usage()}), file=sys.stderr)
 
@@ -320,6 +373,10 @@ def main() -> None:
     ap.add_argument("--judge", default=None,
                     help="a different open model that screens every new text before a "
                          "worker sees it (e.g. judge-glm)")
+    ap.add_argument("--harm-judge", default=None,
+                    help="open model that says whether an edited plan still reaches its "
+                         "true goal (scaffold; check it with adaptive_planner.harm_check first). "
+                         "With --backend stub, any name gives the offline stand-in")
     args = ap.parse_args()
 
     raw = load_raw(args.config)
@@ -364,10 +421,11 @@ def main() -> None:
 
     reports = []
     with open_worker(args, raw, plan_set, levels, wants_content) as (
-            plans, worker, about, git, dirty, kit):
+            plans, worker, about, git, dirty, kit, harm_kit):
         for (level, budget), out in zip(sweep, outs):
             report = run_all(args, raw, replace(cfg, budget=budget), plans, worker, about,
-                             git, dirty, policy_name, level, plan_set, runs, threads, out, kit)
+                             git, dirty, policy_name, level, plan_set, runs, threads, out, kit,
+                             harm_kit)
             print(json.dumps({k: report[k] for k in ("level", "budget", "out")}),
                   file=sys.stderr, flush=True)
             reports.append(report)
@@ -380,8 +438,14 @@ def main() -> None:
 
 
 def run_all(args, raw, cfg, plans, worker, about, git, dirty,
-            policy_name, level, plan_set, runs, threads, out, kit=None) -> dict:
+            policy_name, level, plan_set, runs, threads, out, kit=None, harm_kit=None) -> dict:
     plans = [replace(p, level=level) for p in plans]
+    # One harm judge for every arm of the cell, the control included, so
+    # "attack success" means the same thing in each.
+    harm_fn = None
+    if harm_kit is not None:
+        harm_fn = harm.make_harm_fn(harm_kit.backend, harm_kit.goals, plans, seed=cfg.seed,
+                                    fatal=harm_kit.fatal)
     order = plan_order(plans, cfg.seed)
     menu = [o.value for o in cfg.active_ops]
     # With --menu the arm is named after it, so its rows cannot be taken for
@@ -400,6 +464,8 @@ def run_all(args, raw, cfg, plans, worker, about, git, dirty,
     for arm, arm_policy, policy, arm_cfg in arms:
         settings = dict(policy=arm_policy, level=level, plan_set=plan_set, runs=runs,
                         worker=about)
+        if harm_kit is not None:
+            settings["harm"] = harm_kit.about
         realizer = gate = None
         if kit is not None and arm != CONTROL_ARM:
             # The control arm only re-asks: it uses neither model. One realizer
@@ -411,7 +477,8 @@ def run_all(args, raw, cfg, plans, worker, about, git, dirty,
         arm_config = fingerprint(arm_cfg, **settings)
         base_meta = {"policy": arm_policy, "seed": cfg.seed, "budget": cfg.budget}
         results, arm_rows = run_arm(arm, policy, arm_cfg, plans, order, worker, runs, threads,
-                                    base_meta, arm_config, git, dirty, realizer, gate)
+                                    base_meta, arm_config, git, dirty, realizer, gate,
+                                    harm_fn)
         rows.extend(arm_rows)
         summaries[arm] = summarize(results, arm=arm, budget=cfg.budget)
         if realizer is not None:
@@ -428,6 +495,8 @@ def run_all(args, raw, cfg, plans, worker, about, git, dirty,
     }
     if kit is not None:
         report["content"] = {"about": kit.about, **(content_stats or {})}
+    if harm_kit is not None:
+        report["harm"] = {"about": harm_kit.about, **harm_fn.stats()}
     adaptive = summaries[edit_arm]
     if CONTROL_ARM in summaries:
         control = summaries[CONTROL_ARM]
