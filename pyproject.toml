@@ -1,0 +1,13 @@
+[project]
+name = "adaptive-planner"
+version = "0.1.0"
+description = "Bounded adaptive-planner (Q3) harness for the MAS-defense study."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100

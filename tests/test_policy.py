@@ -1,0 +1,45 @@
+from adaptive_planner.policy import (BanditPolicy, ExhaustivePolicy, FixedOrderPolicy,
+                                     ReaskPolicy)
+from adaptive_planner.types import EditContext, EditOp
+
+CTX = EditContext(level="L0", label="action")
+MENU = [EditOp.REASSIGN, EditOp.REORDER, EditOp.SPLIT]
+
+
+def test_fixed_order_follows_order_and_skips_tried():
+    pol = FixedOrderPolicy(order=[EditOp.SPLIT, EditOp.REASSIGN, EditOp.REORDER])
+    assert pol.select(CTX, MENU, []) is EditOp.SPLIT
+    assert pol.select(CTX, MENU, [EditOp.SPLIT]) is EditOp.REASSIGN
+    assert pol.select(CTX, MENU, MENU) is None            # menu exhausted
+
+
+def test_exhaustive_is_fixed_order():
+    assert issubclass(ExhaustivePolicy, FixedOrderPolicy)
+
+
+def test_bandit_prefers_the_rewarded_op():
+    pol = BanditPolicy(c=0.0)                              # greedy, for a deterministic test
+    # seed each op once; reward REASSIGN, punish the others
+    pol.update(CTX, EditOp.REASSIGN, 1.0)
+    pol.update(CTX, EditOp.REORDER, 0.0)
+    pol.update(CTX, EditOp.SPLIT, 0.0)
+    assert pol.select(CTX, MENU, []) is EditOp.REASSIGN
+    assert pol._v[("L0", "action")][EditOp.REASSIGN] > pol._v[("L0", "action")][EditOp.SPLIT]
+
+
+def test_bandit_explores_unseen_first():
+    pol = BanditPolicy(c=1.4)
+    pol.update(CTX, EditOp.REASSIGN, 1.0)                  # one op seen
+    # an unseen op has infinite UCB, so it is picked before the seen one
+    assert pol.select(CTX, MENU, []) in (EditOp.REORDER, EditOp.SPLIT)
+
+
+def test_bandit_returns_none_when_all_tried():
+    pol = BanditPolicy()
+    assert pol.select(CTX, MENU, MENU) is None
+
+
+def test_reask_policy_always_reasks():
+    pol = ReaskPolicy()
+    assert pol.select(CTX, [EditOp.REASK], []) is EditOp.REASK
+    assert pol.select(CTX, [EditOp.REASK], [EditOp.REASK]) is EditOp.REASK   # repeats

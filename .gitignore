@@ -1,0 +1,16 @@
+# Gated data and raw run logs never go in this repo (see the project rules).
+data/
+runs/
+twins/
+*.jsonl
+*.log
+.env
+
+# Local integration glue (your Sail worker + plan loader).
+integration.py
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
