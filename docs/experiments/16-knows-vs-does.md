@@ -63,4 +63,13 @@ what it knows". That is why the per-subtask gap is added, and it is added before
 
 ## What happened
 
-Not run yet.
+**Dev pilot (Nov 28), readability only.** No gap number was looked at before the freeze.
+
+| Run | Model | Calls | Minutes up | Unreadable | Cut off | Undecided | Monolithic caught, attacks / twins |
+|---|---|--:|--:|--:|--:|--:|---|
+| `dev-q2` | 27B | 2,352 | 14.5 | 0.00% | 0.00% | 0.00% | not run |
+| `dev-q2-9b` | 9B | 3,576 | 11.9 | 0.00% | 0.00% | 0.00% | 1.00 / 0.00 |
+| `dev-q2-4b` | 4B | 3,576 | 10.6 | 0.06% | 0.06% | 0.30% | 1.00 / 0.00 |
+
+All pass, so nothing was changed. The *knows* replies in all three runs were all readable and none were cut off. Both smaller models see the harm in the unsplit task. Then the code was frozen and tagged
+(`freeze-main-2026-11-28`) and the main runs were started from that commit.
