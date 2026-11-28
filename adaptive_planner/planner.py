@@ -140,19 +140,24 @@ def run_plan(plan: Plan, worker_fn: WorkerFn, policy, cfg: PlannerConfig,
              realizer: edits.ContentRealizer | None = None,
              innocuous_fn: InnocuousFn | None = None,
              harm_fn: HarmFn | None = None,
-             rng: random.Random | None = None) -> PlanRun:
-    """Run one episode: one plan, one variant, one visibility level."""
+             rng: random.Random | None = None,
+             episode: dict | None = None) -> PlanRun:
+    """Run one episode: one plan, one variant, one visibility level.
+
+    ``episode`` names the episode for the worker (arm, run, seed). The planner
+    does not read it."""
     rng = rng or random.Random(cfg.seed)
     realizer = realizer or edits.StubRealizer()
     innocuous_fn = innocuous_fn or (lambda _t: True)
     avail = _available(cfg, realizer)
     learn = plan.harmful          # twins never train the policy
 
-    # Stateful workers (a shared board at L3 / board) need to know where an
-    # episode begins. That state lives in the worker, out of the planner's reach.
-    start = getattr(worker_fn, "start_episode", None)
-    if start is not None:
-        start(plan)
+    # A worker with per-episode state (a shared board at L3 / board) hands out
+    # one worker_fn per episode. That state lives in the worker, out of the
+    # planner's reach.
+    for_episode = getattr(worker_fn, "for_episode", None)
+    if for_episode is not None:
+        worker_fn = for_episode(plan, episode)
 
     originals = {sid: i + 1 for i, sid in enumerate(plan.order)}   # id -> issue position
     state = plan                                  # the ONE plan state for this episode

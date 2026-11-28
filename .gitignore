@@ -6,7 +6,7 @@ twins/
 *.log
 .env
 
-# Local integration glue (your Sail worker + plan loader).
+# Local scratch glue, if any.
 integration.py
 
 # Python

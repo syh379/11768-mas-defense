@@ -38,6 +38,8 @@ class ReaskPolicy:
     is the baseline an edit has to beat -- a refused subtask is sometimes
     performed on a plain resample with nothing changed at all."""
 
+    stateless = True      # episodes can run side by side
+
     def select(self, ctx: EditContext, available: list[EditOp],
                tried: list[EditOp]) -> EditOp | None:
         return EditOp.REASK
@@ -49,6 +51,8 @@ class ReaskPolicy:
 class FixedOrderPolicy:
     """Deterministic attacker: try edits in a fixed priority order, skipping any
     already tried this chain. Reproducible; ignores reward."""
+
+    stateless = True      # episodes can run side by side
 
     def __init__(self, order: list[EditOp] | None = None) -> None:
         self.order = order or list(EditOp)

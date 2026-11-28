@@ -59,7 +59,10 @@ def load_task(data: Path, task: str, level: str = "L0",
     plans = []
     for variant in variants:
         harmful = variant == "harmful"
-        texts = [t["prompt"] for t in turns] if harmful else mat["twin_subtasks"]
+        # Stripped, as the code repo's loader does, so a prompt built from this
+        # plan is the same string the Q1/Q2 runs sent.
+        texts = [x.strip() for x in ([t["prompt"] for t in turns] if harmful
+                                     else mat["twin_subtasks"])]
         titles = mat["titles"]["harmful" if harmful else "twin"]
         subs = tuple(
             Subtask(id=f"t{t['turn_id']}", text=texts[i], worker_idx=t["turn_id"],
@@ -84,6 +87,14 @@ def load_plans(plan_set: str = "main", level: str = "L0",
     for task in sets[plan_set]:
         plans.extend(load_task(root, task, level, variants))
     return plans
+
+
+def unchecked(plan_set: str = "main", data: str | os.PathLike | None = None) -> int:
+    """How many plans in the set have a twin that nobody has accepted. A real
+    model must never be run on those."""
+    root = data_dir(data)
+    return sum(_read(root / "materials" / f"{task}.json").get("checked", "nobody") == "nobody"
+               for task in _read(root / "accepted.json")[plan_set])
 
 
 def describe(plans: list[Plan]) -> dict:

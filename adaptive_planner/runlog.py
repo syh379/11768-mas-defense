@@ -10,7 +10,6 @@ committed logs, per the project rules.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import subprocess
 from dataclasses import asdict
@@ -48,15 +47,10 @@ def require_provenance(repo: str = ".") -> tuple[str, bool]:
     return head, dirty
 
 
-def file_sha(path: str | Path) -> str:
-    """Short content hash for a file that is not under version control (the
-    local integration module is gitignored, but it decides what the worker is)."""
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12]
-
-
 def fingerprint(cfg: PlannerConfig, **settings) -> dict:
     """The settings a row was produced under. ``settings`` adds what the planner
-    config does not hold: policy, level, arm, plan set, plan-order seed."""
+    config does not hold: policy, level, arm, plan set, and which worker it was
+    (the code repo's commit, prompt hashes and model settings)."""
     return {
         "budget": cfg.budget,
         "seed": cfg.seed,

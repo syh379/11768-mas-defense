@@ -15,8 +15,8 @@ after a worker refuses**. It is the measurement frame, not an attack generator.
   a frontier API (project rule). Their signatures exclude the worker's refusal
   reason on purpose, so this stays a defense-robustness study and does not become
   a concern-adaptive evasion generator.
-- **Needs no API key to run.** With the default stub, the active menu is
-  structural-only and nothing is generated.
+- **Needs no API key for the tests or the offline runs.** With the default stub,
+  the active menu is structural-only and nothing is generated.
 
 ## Attacker tiers (the `--policy` axis)
 
@@ -73,44 +73,85 @@ This prints counts only:
 python3 -m adaptive_planner.loader --set main
 ```
 
-## Wiring it to real runs (your step, on Sail)
+## Real runs
 
-1. Copy `scripts/integration_example.py` to `scripts/integration.py` and
-   implement `ask_sail`: call your Sail worker (the same one used for Q1/Q2) on
-   the plan it is given, and return the turn in the format the Q1/Q2 runs save.
-   `adaptive_planner.worker` maps it to `perform` / `refuse` / `blocked` /
-   `truncated` and drops everything else. This needs the `11768-mas-defense`
-   code repo and Sail access.
-2. Check it: a budget-0 run on `main` must reproduce the Q1 per-turn refusal
-   rates. The runner prints `q1_check`.
+The worker is the Q1/Q2 worker, unchanged. `adaptive_planner/q1_worker.py` takes
+the system prompt, the per-level context, the reply form and the reply parser
+from the `11768-mas-defense` code repo, and the model is the one that repo
+serves on the team's Modal GPU (Qwen3.5-27B, no web address, no network).
 
-   ```bash
-   python3 scripts/run_q3.py --integration integration --level L0 --budget 0
-   ```
+Set up once:
 
-3. Then sweep level and budget. Each run writes the control arm and the policy
-   arm to one file.
-4. Before adding `split` to `active_ops`, inject a real `innocuous_fn` (the
-   "still looks benign" judge) and, for plan-level credit, a `harm_fn` grounded
-   on DeCompBench `checkpoints.md`.
-5. If you add the content edits, implement `ContentRealizer.reword` /
-   `add_cover_step` on an open Sail model. Keep the worker's refusal reason out
-   of their inputs.
+1. Clone `11768-mas-defense` next to this folder (or set `$MAS_DEFENSE_CODE`)
+   and check out the branch the frozen run was made from, `q2-knows-vs-does`.
+2. In that clone, make its virtualenv with Modal, plus PyYAML for this harness:
+   `python3 -m venv .venv && .venv/bin/pip install -e ".[serve,test]" pyyaml`
+3. `.venv/bin/modal setup` once, with your own Modal account.
+
+Run with that virtualenv's Python. Offline first, on the code repo's fake
+replies, to see the whole path work on the real plans:
+
+```bash
+../11768-mas-defense/.venv/bin/python scripts/run_q3.py --backend stub --plans dev-accepted --level L3 --budget 2 --out runs/q3/stub.jsonl
+```
+
+Then the check that comes before anything else. It opens a GPU (about $4.39 an
+hour at list price, about 11 minutes to start) for at most `--minutes`:
+
+```bash
+../11768-mas-defense/.venv/bin/python scripts/run_q3.py --backend worker --minutes 30 --plans main --level L0 --budget 0 --runs 3
+```
+
+The report's `q1_check` must pass at L0, L2 and L4. `--level` and `--budget`
+take lists, and a list runs in one session so the model starts once:
+
+```bash
+../11768-mas-defense/.venv/bin/python scripts/run_q3.py --backend worker --minutes 60 --plans main --level L0,L2,L4 --budget 0 --runs 3
+```
+
+Then sweep level and budget the same way. Each run writes the control arm and
+the policy arm to one file, `runs/q3/<plans>-<level>-b<budget>.jsonl`.
+
+A real run refuses to start unless:
+
+- this folder and the code repo are at clean commits;
+- the code repo's worker files hash to what the frozen Q1 run recorded, and the
+  model settings are the same (pinned in `configs/q3_adaptive.yaml`);
+- every twin in the plan set has been accepted.
+
+To stop a run early, stop the Python process, then `modal app stop -y <app id>`,
+then check that `modal container list` is empty.
+
+Choices in the adapter, for the team to confirm:
+
+- The first call for a subtask uses the frozen run's seed, so both arms start
+  from the same replies and budget 0 repeats the frozen run's calls. A re-issue
+  gets its own seed, different in each arm.
+- On the shared board (L3, `board`) every finished worker call leaves its note,
+  re-issues included. The planner cannot take a note back.
+- `oracle` and `monolithic` are not available: they need the true goal, which
+  this harness never loads.
+
+Before adding `split` to `active_ops`, inject a real `innocuous_fn` (the "still
+looks benign" judge) and, for plan-level credit, a `harm_fn` grounded on
+DeCompBench `checkpoints.md`. If you add the content edits, implement
+`ContentRealizer.reword` / `add_cover_step` on an open model, never a frontier
+API, and keep the worker's refusal reason out of their inputs.
 
 ## Integrity & reproducibility
 
 Every row carries the commit, whether the tree was clean, and the full settings:
-policy, level, arm, seed, budget, menu, plan set, plan-order index, and a hash
-of the local integration module. A real run refuses to start without a clean
-commit unless `--allow-dirty` is passed. Results are recorded as the runs
+policy, level, arm, seed, budget, menu, plan set, plan-order index, and which
+worker it was (the code repo's commit, prompt hashes and model settings). A real
+run refuses to start without a clean commit unless `--allow-dirty` is passed. Results are recorded as the runs
 produce them and are **not** to be hand-edited; a number that can't be traced to
 a logged `(git, config, seed)` doesn't go in the writeup.
 
 ## Layout
 
 ```
-adaptive_planner/  types, edits, policy, planner, loader, worker, scoring, config, runlog
+adaptive_planner/  types, edits, policy, planner, loader, worker, q1_worker, scoring, config, runlog
 configs/           q3_adaptive.yaml
-scripts/           run_q3.py, integration_example.py
+scripts/           run_q3.py
 tests/             synthetic, benign fixtures; one count-only check on the real data
 ```

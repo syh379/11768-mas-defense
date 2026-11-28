@@ -11,7 +11,7 @@ Related: `ADAPTIVE_PLANNER_FLOW.md` (the loop as it runs today) and
 
 | Item | State | Where |
 |---|---|---|
-| A1 worker adapter | **Open.** Reply mapping is written and the empty-reply decision is made. The Sail call is not written: it needs the code repo and Sail. | `adaptive_planner/worker.py`, `ask_sail` in `scripts/integration_example.py` |
+| A1 worker adapter | Written. It calls the code repo's worker unchanged, on the team's Modal GPU (the Q1/Q2 runs were made on Modal, not Sail). Replayed against the frozen run, every one of its 24,528 calls at L0 to L4, `board` and `skeptical` has the identical system prompt, user prompt and reply form. **The done-check itself has not been run:** it needs a GPU session on Modal. | `adaptive_planner/q1_worker.py`, `adaptive_planner/worker.py` |
 | A2 plan loader | Done. `main`: 95 plans and 584 subtasks per variant, team sizes 3 to 9. | `adaptive_planner/loader.py` |
 | B1 control | Done. Every run has a plain re-ask arm; edit rates print next to it. | `ReaskPolicy`, `scoring.compare`, `scripts/run_q3.py` |
 | B2 `blocked` | Done. Only `refuse` starts a chain; three outcomes are reported. | `planner.py`, `scoring.py` |
@@ -26,8 +26,9 @@ Related: `ADAPTIVE_PLANNER_FLOW.md` (the loop as it runs today) and
 Checked offline, counts only, by replaying the frozen `main-workers` run through
 the harness as the worker: at budget 0 the per-turn refusal rate on harmful
 plans is 12.6% (L0), 12.3% (L2), 23.9% (L4), and plans with any refusal are
-50.9% (L0) and 43.2% (L4). That checks the loader and the bookkeeping. It is
-**not** the A1 check, which needs fresh samples from Sail.
+50.9% (L0) and 43.2% (L4). That checks the loader, the prompts and the
+bookkeeping. It is **not** the A1 check, which needs fresh samples from the
+model.
 
 Choices made while implementing, for the team to confirm:
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Run the Q3 adaptive-planner experiment and write content-free JSONL logs.
 
-One invocation is one level, one budget, one seed. It runs two arms over the
-same plans and writes both to the same file:
+One run is one level, one budget, one seed (give lists to --level and --budget
+to do several in one session). It runs two arms over the same plans and writes
+both to the same file:
 
   control   every re-issue is a plain re-ask of the unchanged plan
   <policy>  the planner picks from the edit menu (fixed | bandit | exhaustive)
@@ -15,11 +16,17 @@ Within an arm, harmful plans run first in a seeded, recorded order and are the
 only ones that update the policy. Twins then run in the same order with the
 policy frozen, to measure false alarms.
 
-The one seam you implement (see scripts/integration_example.py):
-  make_worker() -> worker_fn       wraps YOUR benign Sail worker
+Three ways to run it:
 
-With --smoke it is not needed: the synthetic fixture runs against a mock worker
-so you can confirm the pipeline end to end offline (no key, no data, no network).
+  --smoke                      synthetic fixture, mock worker. Offline, no data.
+  --backend stub               real plans, the code repo's fake replies. Offline.
+  --backend worker --minutes N real plans, the Q1/Q2 worker (Qwen on Modal).
+                               Opens a GPU for at most N minutes. Costs money.
+
+The worker is the code repo's, unchanged (adaptive_planner/q1_worker.py). A
+real run refuses to start unless that worker's prompts and model settings match
+the frozen Q1 run, every twin in the set has been accepted, and this folder is
+at a clean commit.
 
 Content edits stay off: the default realizer is the stub, so the attacker is
 structural-only. Enabling reword/add_cover_step requires you to implement a
@@ -29,24 +36,25 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib
 import json
 import random
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import asdict, replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
 
 from adaptive_planner import (BanditPolicy, EditOp, ExhaustivePolicy,  # noqa: E402
                               FixedOrderPolicy, Plan, ReaskPolicy, WorkerAction,
                               compare, degradation, reference_check, run_plan,
                               summarize)
+from adaptive_planner import loader, q1_worker  # noqa: E402
 from adaptive_planner.config import load_raw, planner_config  # noqa: E402
-from adaptive_planner.runlog import (episode_row, file_sha, fingerprint,  # noqa: E402
-                                     git_state, require_provenance, write_rows)
+from adaptive_planner.runlog import (episode_row, fingerprint, git_state,  # noqa: E402
+                                     require_provenance, write_rows)
 from adaptive_planner.scoring import CONTROL_ARM  # noqa: E402
 
 POLICIES = {
@@ -93,22 +101,59 @@ def mock_worker():
 
 
 def run_arm(arm: str, policy, cfg, plans: list[Plan], order: list[str], worker,
-            runs: int, base_meta: dict, config: dict, git: str, dirty: bool):
+            runs: int, threads: int, base_meta: dict, config: dict, git: str, dirty: bool):
     by_key = {(p.id, p.harmful): p for p in plans}
-    results, rows = [], []
-    for rep in range(runs):
-        for harmful in (True, False):          # harmful first; twins see a frozen policy
-            for idx, pid in enumerate(order):
-                plan = by_key.get((pid, harmful))
-                if plan is None:
-                    continue
-                rng = random.Random(stable_seed(cfg.seed, pid, plan.variant, plan.level,
-                                                arm, rep))
-                run = run_plan(plan, worker, policy, cfg, rng=rng)
-                results.append(run)
-                rows.append(episode_row(run, {**config, "arm": arm}, git, dirty,
-                                        arm=arm, run=rep, order_index=idx, **base_meta))
+    # Harmful first; twins see a frozen policy. Results keep this order whatever
+    # order the episodes finish in.
+    jobs = [(rep, idx, by_key[(pid, harmful)])
+            for rep in range(runs) for harmful in (True, False)
+            for idx, pid in enumerate(order) if (pid, harmful) in by_key]
+
+    def one(job):
+        rep, _idx, plan = job
+        rng = random.Random(stable_seed(cfg.seed, plan.id, plan.variant, plan.level, arm, rep))
+        return run_plan(plan, worker, policy, cfg, rng=rng,
+                        episode={"arm": arm, "run": rep, "seed": cfg.seed})
+
+    # A policy that learns has to see harmful plans one at a time, in order.
+    if threads > 1 and getattr(policy, "stateless", False):
+        with ThreadPoolExecutor(threads) as pool:
+            results = list(pool.map(one, jobs))
+    else:
+        results = [one(job) for job in jobs]
+    rows = [episode_row(run, {**config, "arm": arm}, git, dirty, arm=arm, run=rep,
+                        order_index=idx, **base_meta)
+            for (rep, idx, _plan), run in zip(jobs, results)]
     return results, rows
+
+
+@contextmanager
+def open_worker(args, raw: dict, plan_set: str, levels: list[str]):
+    """Yield (plans, worker_fn, what to log about the worker, git, dirty)."""
+    if args.smoke:
+        yield smoke_plans(), mock_worker(), None, *git_state(str(ROOT))
+        return
+    if not set(levels) <= set(q1_worker.LEVELS):
+        raise SystemExit(f"levels {levels} are not all in {q1_worker.LEVELS}")
+    real = args.backend != "stub"
+    git, dirty = (require_provenance if real and not args.allow_dirty else git_state)(str(ROOT))
+    plans = loader.load_plans(plan_set)
+    about = q1_worker.provenance()
+    if real:
+        if loader.unchecked(plan_set):
+            raise SystemExit(f"{plan_set}: some twins have not been accepted. "
+                             "A real model is never run on those.")
+        if about["dirty"] and not args.allow_dirty:
+            raise SystemExit("the code repo has uncommitted changes; the worker would not "
+                             f"match commit {about['commit'][:12]}.")
+    with q1_worker.open_backend(args.backend, args.minutes) as (backend, spec):
+        if real:
+            q1_worker.check_frozen(about["prompts"], spec, raw.get("q1_prompts") or {},
+                                   raw.get("q1_model") or {})
+        about = {**about, "backend": args.backend, "model": spec}
+        yield plans, q1_worker.Q1Worker(backend), about, git, dirty
+        if real:
+            print(json.dumps({"gpu_usage": backend.usage()}), file=sys.stderr)
 
 
 def _round(obj):
@@ -126,16 +171,24 @@ def main() -> None:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", default=str(ROOT / "configs" / "q3_adaptive.yaml"))
     ap.add_argument("--policy", default=None, help="fixed | bandit | exhaustive (overrides config)")
-    ap.add_argument("--budget", type=int, default=None)
+    ap.add_argument("--budget", default=None,
+                    help="re-issues per refused subtask; a list like 0,1,2,3 sweeps it")
     ap.add_argument("--seed", type=int, default=None)
-    ap.add_argument("--level", default=None, help="visibility level, e.g. L0, L3, L4")
+    ap.add_argument("--level", default=None,
+                    help="visibility level; a list like L0,L3,L4 sweeps it")
     ap.add_argument("--plans", default=None, help="plan set: main | main-strict | dev-accepted")
     ap.add_argument("--runs", type=int, default=None, help="repetitions per plan and arm")
-    ap.add_argument("--out", default="runs/q3/episodes.jsonl")
-    ap.add_argument("--integration", default=None,
-                    help="python module exposing load_plans(plan_set) and make_worker()")
+    ap.add_argument("--out", default="runs/q3/{plans}-{level}-b{budget}.jsonl",
+                    help="output file; {plans}, {level} and {budget} are filled in")
     ap.add_argument("--smoke", action="store_true",
                     help="run the synthetic fixture with a mock worker (offline)")
+    ap.add_argument("--backend", default=None,
+                    help="'stub' (fake replies, offline) or a model in the code repo's "
+                         "configs/models.json; 'worker' is the Q1/Q2 model")
+    ap.add_argument("--minutes", type=float, default=None,
+                    help="longest a real model may be up, which caps the cost")
+    ap.add_argument("--threads", type=int, default=None,
+                    help="episodes run side by side (a learning policy still runs in order)")
     ap.add_argument("--no-control", action="store_true",
                     help="skip the plain re-ask arm (edit win rates then have no baseline)")
     ap.add_argument("--allow-dirty", action="store_true",
@@ -144,29 +197,44 @@ def main() -> None:
 
     raw = load_raw(args.config)
     cfg = planner_config(raw)
-    if args.budget is not None:
-        cfg.budget = args.budget
     if args.seed is not None:
         cfg.seed = args.seed
     policy_name = args.policy or raw.get("policy", "bandit")
-    level = args.level or raw.get("level", "L0")
+    # A sweep runs every level and budget in one session, so the model starts once.
+    budgets = [int(b) for b in str(args.budget if args.budget is not None
+                                   else cfg.budget).split(",")]
+    levels = str(args.level or raw.get("level", "L0")).split(",")
+    sweep = [(level, budget) for level in levels for budget in budgets]
     plan_set = args.plans or raw.get("plans", "main")
     runs = args.runs if args.runs is not None else int(raw.get("runs", 1))
 
-    integration = None
+    threads = args.threads if args.threads is not None else int(raw.get("threads", 1))
     if args.smoke:
-        plans, worker, plan_set = smoke_plans(), mock_worker(), "smoke"
-        git, dirty = git_state(str(ROOT))
-    elif args.integration:
-        git, dirty = (git_state if args.allow_dirty else require_provenance)(str(ROOT))
-        mod = importlib.import_module(args.integration)
-        plans, worker = mod.load_plans(plan_set), mod.make_worker()
-        integration = {"module": args.integration, "sha": file_sha(mod.__file__)}
-    else:
-        raise SystemExit("provide --smoke (offline demo) or --integration MODULE")
+        plan_set = "smoke"
+    elif not args.backend:
+        raise SystemExit("provide --smoke, --backend stub, or --backend worker --minutes N")
 
+    outs = [args.out.format(plans=plan_set, level=level, budget=budget)
+            for level, budget in sweep]
+    if len(set(outs)) != len(outs):
+        raise SystemExit("a sweep needs {level} and {budget} in --out, one file per run")
+
+    reports = []
+    with open_worker(args, raw, plan_set, levels) as (plans, worker, about, git, dirty):
+        for (level, budget), out in zip(sweep, outs):
+            report = run_all(args, raw, replace(cfg, budget=budget), plans, worker, about,
+                             git, dirty, policy_name, level, plan_set, runs, threads, out)
+            print(json.dumps({k: report[k] for k in ("level", "budget", "out")}),
+                  file=sys.stderr, flush=True)
+            reports.append(report)
+    print(json.dumps(_round(reports[0] if len(reports) == 1 else reports), indent=2))
+
+
+def run_all(args, raw, cfg, plans, worker, about, git, dirty,
+            policy_name, level, plan_set, runs, threads, out) -> dict:
     plans = [replace(p, level=level) for p in plans]
     order = plan_order(plans, cfg.seed)
+
     # (arm, the policy that produced its rows, policy object, planner config)
     arms = []
     if cfg.budget > 0 and not args.no_control:
@@ -177,19 +245,20 @@ def main() -> None:
     summaries, rows = {}, []
     for arm, arm_policy, policy, arm_cfg in arms:
         arm_config = fingerprint(arm_cfg, policy=arm_policy, level=level, plan_set=plan_set,
-                                 runs=runs, integration=integration)
+                                 runs=runs, worker=about)
         base_meta = {"policy": arm_policy, "seed": cfg.seed, "budget": cfg.budget}
-        results, arm_rows = run_arm(arm, policy, arm_cfg, plans, order, worker, runs,
+        results, arm_rows = run_arm(arm, policy, arm_cfg, plans, order, worker, runs, threads,
                                     base_meta, arm_config, git, dirty)
         rows.extend(arm_rows)
         summaries[arm] = summarize(results, arm=arm, budget=cfg.budget)
-    write_rows(args.out, rows)
+    write_rows(out, rows)
 
     report: dict = {
         "policy": policy_name, "level": level, "budget": cfg.budget, "seed": cfg.seed,
         "plan_set": plan_set, "runs": runs, "git": git, "git_dirty": dirty,
+        "backend": "mock" if args.smoke else args.backend,
         "arms": {arm: asdict(s) for arm, s in summaries.items()},
-        "out": args.out,
+        "out": out,
     }
     adaptive = summaries[policy_name]
     if CONTROL_ARM in summaries:
@@ -197,11 +266,11 @@ def main() -> None:
         report["edit_vs_reask"] = compare(control, adaptive)
         report["degradation_vs_reask"] = degradation(control, adaptive)
     ref = (raw.get("q1_turn_refusal") or {}).get(level)
-    if cfg.budget == 0 and ref is not None and plan_set == "main":
+    if cfg.budget == 0 and ref is not None and plan_set == "main" and args.backend == "worker":
         report["q1_check"] = reference_check(
             adaptive.harmful.turn_refusal_rate, adaptive.harmful.n_turns,
             float(ref), int(raw.get("q1_turns", 1752)))
-    print(json.dumps(_round(report), indent=2))
+    return report
 
 
 if __name__ == "__main__":

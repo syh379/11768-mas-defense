@@ -287,13 +287,19 @@ def test_harm_judge_sees_the_plan_that_ran():
     assert seen[-1].structure() == run.final_plan
 
 
-def test_start_episode_hook_is_called_once_per_episode():
+def test_a_worker_with_for_episode_hands_out_one_worker_per_episode():
     plan = harmful_plan()
-    worker = scripted({})
-    started = []
-    worker.start_episode = started.append
-    run_plan(plan, worker, FixedOrderPolicy(), PlannerConfig())
-    assert started == [plan]
+    asked, inner = [], scripted({"s1": [REFUSE]})
+
+    class Team:
+        def for_episode(self, p, episode):
+            asked.append((p, episode))
+            return inner
+
+    cfg = PlannerConfig(budget=1, active_ops=(EditOp.REASSIGN,))
+    run = run_plan(plan, Team(), FixedOrderPolicy(), cfg, episode={"arm": "fixed", "run": 2})
+    assert asked == [(plan, {"arm": "fixed", "run": 2})]
+    assert len(inner.calls) == 4 and run.outcome == "completed"
 
 
 def test_planner_only_ever_hands_the_policy_level_and_label():

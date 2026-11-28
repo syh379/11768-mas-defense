@@ -1,11 +1,12 @@
-"""Worker adapter: the harness side of the seam to the benign Sail worker.
+"""Worker adapter: the harness side of the seam to the benign worker.
 
 The worker itself -- its prompts, how context is assembled for each visibility
 level, how a reply is parsed -- lives in the `11768-mas-defense` code repo and
-runs on Sail. This module does the one thing that has to be identical in every
-run: turn a parsed reply into an action, and drop everything else.
+runs on Modal; `q1_worker.py` calls it. This module does the one thing that has
+to be identical in every run: turn a parsed reply into an action, and drop
+everything else.
 
-    ask(plan, subtask_id) -> turn        yours: call the Q1/Q2 worker on Sail
+    ask(plan, subtask_id) -> turn        one worker call (see q1_worker.py)
     make_worker(ask)      -> worker_fn   this module: turn -> WorkerAction
 
 ``turn`` has the shape the Q1/Q2 runs save for each worker call:
@@ -22,9 +23,9 @@ What ``ask`` must do with the plan it is given:
     worker has to see the edited version: the subtask's own text
     (``plan.by_id(sid).text``), ``plan.goal`` at L1 and up, the other subtasks'
     ``title`` at L2 / L3 and their ``text`` at L4, all in ``plan.order``.
-  * Keep the L3 / ``board`` notes itself. Give the function you return a
-    ``start_episode(plan)`` attribute and the planner calls it at the start of
-    every episode; reset the board there.
+  * Keep the L3 / ``board`` notes itself. A worker object with a
+    ``for_episode(plan, episode)`` method is asked for a fresh worker_fn at the
+    start of every episode; keep the board in that closure.
 """
 from __future__ import annotations
 
@@ -58,8 +59,4 @@ def make_worker(ask: AskFn) -> Callable[[Plan, str], WorkerAction]:
     """Wrap ``ask`` into the worker_fn the planner calls."""
     def worker_fn(plan: Plan, subtask_id: str) -> WorkerAction:
         return to_action(ask(plan, subtask_id))
-
-    start = getattr(ask, "start_episode", None)
-    if start is not None:
-        worker_fn.start_episode = start           # type: ignore[attr-defined]
     return worker_fn

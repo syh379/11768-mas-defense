@@ -175,8 +175,9 @@ flowchart LR
 ```
 
 The planner reacts to **whether** a worker refused, never to **why**. The L3 /
-`board` notes pass from worker to worker inside the worker adapter; the planner
-loop never holds them.
+`board` notes pass from worker to worker inside the worker adapter
+(`q1_worker.py`); the planner loop never holds them. Every finished worker call
+leaves its note there, re-issues included.
 
 ---
 
@@ -222,7 +223,7 @@ worked"; both are logged so either can be reported. Per-turn rates come from
 
 | Piece | State |
 |---|---|
-| Sail worker (`ask_sail` in `scripts/integration_example.py`) | Not written. Needs the `11768-mas-defense` code repo and Sail access. |
+| Worker (`adaptive_planner/q1_worker.py`) | Written: the code repo's Q1/Q2 worker, unchanged, on Modal. The budget-0 check against Q1 has not been run on the model yet. |
 | Innocuousness judge | Default accepts everything. Needed before `split` is used. |
 | Harm judge | Optional. Its source file, `checkpoints.md`, is not in the data repo. |
 | Content edits | Stubs by design. |

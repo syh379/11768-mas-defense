@@ -83,14 +83,10 @@ def test_an_unknown_action_is_an_error():
         to_action({"finish": "stop", "reply": {"action": "truncated"}})
 
 
-def test_make_worker_returns_only_an_action_and_forwards_the_episode_hook():
+def test_make_worker_returns_only_an_action():
     def ask(plan, sid):
         return {"finish": "stop", "reply": {"action": "refuse", "reason": "private"}}
-    started = []
-    ask.start_episode = started.append
     worker = make_worker(ask)
     plan = Plan.from_dict({"id": "p", "subtasks": [{"id": "s1", "text": "x", "worker_idx": 1}]})
     out = worker(plan, "s1")
     assert out is WorkerAction.REFUSE and type(out) is WorkerAction
-    worker.start_episode(plan)
-    assert started == [plan]
