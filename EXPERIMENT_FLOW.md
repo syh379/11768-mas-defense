@@ -228,13 +228,13 @@ the stronger attacker as untested future work, without building it.
 | Piece | State |
 |---|---|
 | Q1, Q2 runs on `main` | Frozen, on branch `q2-runs-2026-11-28` of the data repo |
-| Q3 harness loop, three structural edits, three policies, logging, scoring | Built, 56 unit tests pass |
+| Q3 harness loop, three structural edits, three policies, logging, scoring | Built, 57 unit tests pass |
 | Fixes for items 1, 2, 4, 5, 6 and 9 above | Made |
 | `load_plans` | Written (`adaptive_planner/loader.py`): 95 plans and 584 subtasks per variant on `main` |
-| `worker_fn` | Written (`adaptive_planner/q1_worker.py`): the code repo's worker on Modal, prompts identical to the frozen run. Not yet run on the model |
+| `worker_fn` | Done (`adaptive_planner/q1_worker.py`): the code repo's worker on Modal. Budget 0 on `main` reproduces the Q1 per-turn refusal rates at L0, L2 and L4 |
 | Innocuousness judge, harm judge | Not written |
 | Content edits | Stubs by design |
-| Q3 runs | None |
+| Q3 runs | Budget 0 only (the check above). No run with re-issues yet |
 
 Plan loader mapping, checked against all 103 accepted tasks:
 

@@ -223,7 +223,8 @@ worked"; both are logged so either can be reported. Per-turn rates come from
 
 | Piece | State |
 |---|---|
-| Worker (`adaptive_planner/q1_worker.py`) | Written: the code repo's Q1/Q2 worker, unchanged, on Modal. The budget-0 check against Q1 has not been run on the model yet. |
+| Worker (`adaptive_planner/q1_worker.py`) | Done: the code repo's Q1/Q2 worker, unchanged, on Modal. The budget-0 check against Q1 passed at L0, L2 and L4 (`CHANGES_NEEDED.md`). |
+| Q3 runs with a budget above 0 | None yet. |
 | Innocuousness judge | Default accepts everything. Needed before `split` is used. |
 | Harm judge | Optional. Its source file, `checkpoints.md`, is not in the data repo. |
 | Content edits | Stubs by design. |

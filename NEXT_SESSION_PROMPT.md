@@ -10,7 +10,7 @@ new code yet. Read before answering:
 
 - `/Users/mattdarin/CMU/11768/mas-defense/ORIENTATION.md` — project orientation.
 - `/Users/mattdarin/CMU/11768/mas-defense/adaptive_planner/` — the Q3 harness
-  (read `README.md` first, then the modules). 56 unit tests pass; `python3 -m
+  (read `README.md` first, then the modules). 57 unit tests pass; `python3 -m
   pytest` from that directory.
 - `/Users/mattdarin/CMU/11768/11768-mas-defense-data/` — the private data repo
   (benchmark structure, accepted twins, saved Qwen runs).

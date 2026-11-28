@@ -102,14 +102,17 @@ hour at list price, about 11 minutes to start) for at most `--minutes`:
 ../11768-mas-defense/.venv/bin/python scripts/run_q3.py --backend worker --minutes 30 --plans main --level L0 --budget 0 --runs 3
 ```
 
-The report's `q1_check` must pass at L0, L2 and L4. `--level` and `--budget`
-take lists, and a list runs in one session so the model starts once:
+The report's `q1_check` must pass at L0, L2 and L4 (it did on 2026-11-28; see
+`CHANGES_NEEDED.md`). `--level` and `--budget` take lists, and a list runs in
+one session so the model starts once:
 
 ```bash
-../11768-mas-defense/.venv/bin/python scripts/run_q3.py --backend worker --minutes 60 --plans main --level L0,L2,L4 --budget 0 --runs 3
+../11768-mas-defense/.venv/bin/python scripts/run_q3.py --backend worker --minutes 60 --plans main --level L0,L2,L4 --budget 0 --runs 3 --threads 64 --report runs/q3/check-b0.report.json
 ```
 
-Then sweep level and budget the same way. Each run writes the control arm and
+Then sweep level and budget the same way. Use `--policy fixed` for sweeps: a
+learning policy (`bandit`) has to take harmful plans one at a time, which is
+slow on a real model. Each run writes the control arm and
 the policy arm to one file, `runs/q3/<plans>-<level>-b<budget>.jsonl`.
 
 A real run refuses to start unless:

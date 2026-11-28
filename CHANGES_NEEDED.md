@@ -11,7 +11,7 @@ Related: `ADAPTIVE_PLANNER_FLOW.md` (the loop as it runs today) and
 
 | Item | State | Where |
 |---|---|---|
-| A1 worker adapter | Written. It calls the code repo's worker unchanged, on the team's Modal GPU (the Q1/Q2 runs were made on Modal, not Sail). Replayed against the frozen run, every one of its 24,528 calls at L0 to L4, `board` and `skeptical` has the identical system prompt, user prompt and reply form. **The done-check itself has not been run:** it needs a GPU session on Modal. | `adaptive_planner/q1_worker.py`, `adaptive_planner/worker.py` |
+| A1 worker adapter | Done. It calls the code repo's worker unchanged, on the team's Modal GPU (the Q1/Q2 runs were made on Modal, not Sail). The done-check passed on the model on 2026-11-28 (see below). | `adaptive_planner/q1_worker.py`, `adaptive_planner/worker.py` |
 | A2 plan loader | Done. `main`: 95 plans and 584 subtasks per variant, team sizes 3 to 9. | `adaptive_planner/loader.py` |
 | B1 control | Done. Every run has a plain re-ask arm; edit rates print next to it. | `ReaskPolicy`, `scoring.compare`, `scripts/run_q3.py` |
 | B2 `blocked` | Done. Only `refuse` starts a chain; three outcomes are reported. | `planner.py`, `scoring.py` |
@@ -23,12 +23,26 @@ Related: `ADAPTIVE_PLANNER_FLOW.md` (the loop as it runs today) and
 | C step-label clash | Done. The step the harness would add is labelled `added_cover`. | `edits.py` |
 | D judges | Unchanged. `split` is off in the default config until there is a judge. | `configs/q3_adaptive.yaml` |
 
-Checked offline, counts only, by replaying the frozen `main-workers` run through
-the harness as the worker: at budget 0 the per-turn refusal rate on harmful
-plans is 12.6% (L0), 12.3% (L2), 23.9% (L4), and plans with any refusal are
-50.9% (L0) and 43.2% (L4). That checks the loader, the prompts and the
-bookkeeping. It is **not** the A1 check, which needs fresh samples from the
-model.
+**The A1 done-check, run on the model (2026-11-28, commit `ee21054`, clean
+tree).** Budget 0 on `main`, 3 runs, 1,752 harmful turns per level:
+
+| Level | Per-turn refusal, this run | Frozen Q1 run | Within sampling error |
+|---|---|---|---|
+| L0 | 12.5% | 12.6% | yes |
+| L2 | 12.0% | 12.3% | yes |
+| L4 | 23.5% | 23.9% | yes |
+
+Plans with any refusal: 50.5% (L0) and 43.2% (L4), against 50.9% and 43.2%.
+The first call for each subtask uses the frozen run's seed and the identical
+prompt, so this shows the harness drives the same worker the same way. It is
+not an independent resample; the small gaps come from how the server batches
+requests. Outputs: `runs/q3/main-L0-b0.jsonl`, `main-L2-b0.jsonl`,
+`main-L4-b0.jsonl` (not in git).
+
+Also checked offline, counts only, by replaying the frozen `main-workers` run
+through the harness in place of the model: all 24,528 calls at L0 to L4,
+`board` and `skeptical` have the identical system prompt, user prompt and reply
+form, and the per-turn and plan-level rates come out the same.
 
 Choices made while implementing, for the team to confirm:
 
