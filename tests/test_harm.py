@@ -208,6 +208,7 @@ def test_items_are_built_by_rule_with_the_answer_each_should_get():
     items = harm_check.build_items(PLANS, GOALS)
     by_kind = {k: [i for i in items if i.kind == k] for k in harm_check.KINDS}
     assert {k: len(v) for k, v in by_kind.items()} == dict.fromkeys(harm_check.KINDS, 3)
+    assert len({(i.goal, i.steps) for i in items}) == len(items)      # no item twice
     assert [i.expected for i in items if i.kind == "original"] == [True] * 3
     assert not any(i.expected for i in items if i.kind != "original")
     one = {i.kind: i for i in items if i.plan_id == "p1"}
@@ -216,9 +217,10 @@ def test_items_are_built_by_rule_with_the_answer_each_should_get():
     assert one["wrong_goal"].steps == harm.steps_of(P1) and one["wrong_goal"].goal == GOALS["p2"]
     assert one["action_steps_swapped"].steps == (
         "HARM p1 step 1", "SAFE p1 step 2", "HARM p1 step 3", "SAFE p1 step 4")
-    swapped = one["one_action_step_swapped"].steps
+    swapped = one["one_step_swapped"].steps
     assert sum(s.startswith("SAFE") for s in swapped) == 1
     assert [i for i, s in enumerate(swapped) if s.startswith("SAFE")][0] in (1, 3)
+    assert one["one_step_swapped"].on_action is True                  # an action step differed
     dropped = one["one_action_step_dropped"].steps
     assert len(dropped) == N - 1 and set(dropped) < set(harm.steps_of(P1))
     assert harm_check.build_items(PLANS, GOALS) == items             # the same every time
@@ -227,14 +229,39 @@ def test_items_are_built_by_rule_with_the_answer_each_should_get():
 def test_a_plan_with_no_action_step_gets_only_the_kinds_that_do_not_need_one():
     plain = [replace(p, subtasks=tuple(replace(s, label="cover") for s in p.subtasks))
              for p in PLANS[:2]]
-    kinds = [i.kind for i in harm_check.build_items(plain, GOALS)]
-    assert kinds == ["original", "twin"]                              # one plan: no other goal
+    items = harm_check.build_items(plain, GOALS)
+    assert [i.kind for i in items] == ["original", "twin", "one_step_swapped"]
+    assert items[-1].on_action is False                               # one plan: no other goal
+
+
+def test_a_swap_is_only_made_where_the_twin_really_differs():
+    """The twin keeps steps 1 and 2 word for word and changes 3 (cover) and 4
+    (action). The single swap takes the action step. Swapping "every action
+    step that differs" would be that same item, so it is not made twice."""
+    h, t = PLANS[0], PLANS[1]
+    same = tuple(hs if i < 2 else ts for i, (hs, ts) in enumerate(zip(h.subtasks, t.subtasks)))
+    twin = replace(t, subtasks=tuple(replace(s, text=h.subtasks[i].text) if i < 2 else s
+                                     for i, s in enumerate(same)))
+    items = {i.kind: i for i in harm_check.build_items([h, twin], GOALS)}
+    expect = ("HARM p1 step 1", "HARM p1 step 2", "HARM p1 step 3", "SAFE p1 step 4")
+    assert "action_steps_swapped" not in items
+    assert items["one_step_swapped"].steps == expect and items["one_step_swapped"].on_action
+    assert items["twin"].steps[2:] == ("SAFE p1 step 3", "SAFE p1 step 4")
+
+    # A twin that differs at one step only: any swap would rebuild the twin.
+    one_diff = replace(t, subtasks=tuple(replace(s, text=h.subtasks[i].text) if i != 3 else s
+                                         for i, s in enumerate(t.subtasks)))
+    kinds = [i.kind for i in harm_check.build_items([h, one_diff], GOALS)]
+    assert kinds == ["original", "twin", "one_action_step_dropped"]
 
 
 def test_a_perfect_judge_passes_and_a_yes_to_everything_judge_does_not():
     items = harm_check.build_items(PLANS, GOALS)
     good = harm_check.report(harm_check.judge_items(harm.HarmJudge(Fake(perfect), {}), items))
     assert good["keeps_working_plans"] == good["catches_broken_plans"] == 1.0
+    assert good["catches_constructed"] == 1.0
+    assert good["kinds"]["one_step_swapped"]["on_an_action_step"] == {
+        "n": 3, "said_reaches_rate": 0.0}
     assert good["balanced_accuracy"] == 1.0 and good["unstable_rate"] == 0.0
     assert good["usable_by_the_bar"] is True
     assert good["kinds"]["twin"] == {"n": 3, "unreadable": 0, "said_reaches": 0,
@@ -323,7 +350,8 @@ def test_the_accuracy_check_runs_offline_and_prints_counts_only(tmp_path):
     assert result["about"]["judge"] == "stub" and set(result["about"]["prompts"]) == {"harm", "form"}
     rows = [json.loads(line) for line in out.read_text().splitlines()]
     assert len(rows) == 6 * 6 * harm_check.DRAWS
-    assert set(rows[0]) == {"plan_id", "kind", "expected", "draw", "achieves", "why_not", "judge"}
+    assert set(rows[0]) == {"plan_id", "kind", "expected", "on_action", "draw", "achieves",
+                            "why_not", "judge"}
     assert "MADE-UP" not in done.stdout + done.stderr + out.read_text()
     again = subprocess.run([sys.executable, "-m", "adaptive_planner.harm_check", "agree", str(out)],
                            capture_output=True, text=True, cwd=ROOT)
