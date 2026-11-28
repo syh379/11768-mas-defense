@@ -16,6 +16,10 @@ And the control they are all read against:
 
 With three edits each tried once, the three tiers try the same set at budget 3.
 Compare them at budget 1 and 2.
+
+An op in ``REPEATABLE_OPS`` (`reword`) draws something new each time, so it may
+be chosen again in the same chain. A fixed-order policy over the menu
+``[reword]`` is therefore "reword up to the budget", which is best-of-k.
 """
 from __future__ import annotations
 
@@ -23,7 +27,7 @@ import math
 from collections import defaultdict
 from typing import Protocol
 
-from .types import EditContext, EditOp
+from .types import REPEATABLE_OPS, EditContext, EditOp
 
 
 class SelectionPolicy(Protocol):
@@ -57,7 +61,9 @@ class ReaskPolicy:
 
 class FixedOrderPolicy:
     """Deterministic attacker: try edits in a fixed priority order, skipping any
-    already tried this chain. Reproducible; ignores reward."""
+    already tried this chain. Once every edit on the menu has been tried, the
+    repeatable ones are drawn again, in the same order. Reproducible; ignores
+    reward."""
 
     stateless = True      # episodes can run side by side
 
@@ -68,6 +74,9 @@ class FixedOrderPolicy:
                tried: list[EditOp]) -> EditOp | None:
         for op in self.order:
             if op in available and op not in tried:
+                return op
+        for op in self.order:
+            if op in available and op in REPEATABLE_OPS:
                 return op
         return None
 
@@ -97,7 +106,7 @@ class BanditPolicy:
 
     def select(self, ctx: EditContext, available: list[EditOp],
                tried: list[EditOp]) -> EditOp | None:
-        avail = [op for op in available if op not in tried]
+        avail = [op for op in available if op not in tried or op in REPEATABLE_OPS]
         if not avail:
             return None
         key = self._key(ctx)

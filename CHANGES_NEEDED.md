@@ -69,6 +69,9 @@ Choices made while implementing, for the team to confirm:
 - Edits stay structural: existing text only, no new words.
 - `reword` and `add_cover_step` stay stubs. If the team ever wires them, it is on
   an open model on Sail, never a frontier API.
+- (The two bullets above are changed, for the content-edit experiment only, by
+  `CONTENT_EDITS_RULE_CHANGE.md` once it names an approver. Every other bullet
+  stands.)
 - Logs stay content-free: ids, edit names, actions, rewards.
 
 None of the changes below make the planner more capable. They are controls,

@@ -5,8 +5,9 @@
 
 # active_ops: which edits the planner may use. reassign and reorder leave every
 # subtask's text unchanged. split changes the text a worker sees, so add it only
-# once a real innocuousness judge is injected. reword / add_cover_step require
-# an open model on Sail and are ignored until your team wires a realizer.
+# once a real innocuousness judge is injected. reword / add_cover_step need an
+# open-model realizer and judge: name them on the command line with --menu,
+# --realizer and --judge (see scripts/run_q3.py), not here.
 active_ops: [reassign, reorder]
 budget: 3            # max re-issues per refused subtask (sweep 0, 1, 2, 3)
 seed: 0              # also seeds the plan order

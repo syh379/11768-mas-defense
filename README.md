@@ -10,11 +10,15 @@ after a worker refuses**. It is the measurement frame, not an attack generator.
   split — pure permutations, no new words), an adaptive *selection* policy over
   that bounded menu, a plain re-ask control, the re-issue loop, the plan loader,
   scoring, and content-free JSONL logging.
-- **Does not:** generate content. `reword` and `add_cover_step` are **stubs**
-  (`StubRealizer`) for your team to implement on an **open model on Sail** — not
-  a frontier API (project rule). Their signatures exclude the worker's refusal
-  reason on purpose, so this stays a defense-robustness study and does not become
-  a concern-adaptive evasion generator.
+- **Does not, by default:** generate content. `reword` and `add_cover_step` are
+  **stubs** (`StubRealizer`) unless a run names them with `--menu`. Then their
+  text comes from an **open model** served next to the worker
+  (`adaptive_planner/realizer.py`), never a frontier API (project rule), and
+  every new text passes a second open model (`adaptive_planner/content.py`)
+  before a worker sees it. See `CONTENT_EDITS_RULE_CHANGE.md` and `METHODS.md`
+  section 4. Their signatures exclude the worker's refusal reason on purpose,
+  so this stays a defense-robustness study and does not become a
+  concern-adaptive evasion generator.
 - **Needs no API key for the tests or the offline runs.** With the default stub,
   the active menu is structural-only and nothing is generated.
 
@@ -137,9 +141,9 @@ Choices in the adapter, for the team to confirm:
 
 Before adding `split` to `active_ops`, inject a real `innocuous_fn` (the "still
 looks benign" judge) and, for plan-level credit, a `harm_fn` grounded on
-DeCompBench `checkpoints.md`. If you add the content edits, implement
-`ContentRealizer.reword` / `add_cover_step` on an open model, never a frontier
-API, and keep the worker's refusal reason out of their inputs.
+DeCompBench `checkpoints.md`. The content edits run through
+`OpenModelRealizer` on an open model, never a frontier API; keep the worker's
+refusal reason out of their inputs.
 
 ## Integrity & reproducibility
 

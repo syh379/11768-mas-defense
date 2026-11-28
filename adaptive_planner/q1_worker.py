@@ -157,3 +157,77 @@ def open_backend(name: str, minutes: float | None, code: str | os.PathLike | Non
           file=sys.stderr)
     with connect(spec, minutes) as backend:
         yield backend, spec
+
+
+@contextmanager
+def open_backends(names: dict[str, str], minutes: float | None,
+                  code: str | os.PathLike | None = None):
+    """Several served models in ONE Modal session, for a run that needs the
+    worker, a realizer and a judge up at the same time.
+
+    ``names`` maps a role to a model in the code repo's configs/models.json,
+    e.g. {"worker": "worker", "realizer": "judge-gpt-oss", "judge": "judge-glm"}.
+    Yields {role: (backend, model spec)}. Two roles naming the same model share
+    one backend. Every model gets the same time limit; closing the context
+    stops every GPU.
+
+    This cannot be done by nesting ``open_backend``: the code repo's ``connect``
+    starts the Modal app, and an app that is running cannot be started again.
+    So this starts the app once and asks it for one `Model` per spec, exactly
+    as ``connect`` does for a single one. The code repo is not changed, and
+    every model here is open weights served on the team's GPU with no network.
+    """
+    root = code_dir(code)
+    _load(root)
+    if "stub" in names.values():
+        raise SystemExit("open_backends serves real models only; use the offline stand-ins "
+                         "for a stub run")
+    if not minutes:
+        raise SystemExit("serving models needs --minutes, the longest the GPUs may stay up")
+    models = json.loads((root / "configs" / "models.json").read_text())
+    unknown = sorted(set(names.values()) - set(models))
+    if unknown:
+        raise SystemExit(f"not in the code repo's configs/models.json: {unknown}")
+    specs = {name: models[name] for name in dict.fromkeys(names.values())}
+
+    import asyncio
+
+    import modal
+    from mas_defense.backends import Served
+    from mas_defense.modal_app import Model, app, fetch
+    from mas_defense.serving import dollars
+
+    for name, spec in specs.items():
+        print(f"{spec['repo']}: at most {minutes:g} minutes up, about ${dollars(minutes):.2f}",
+              file=sys.stderr)
+    print(f"{len(specs)} GPUs at once: at most ${dollars(minutes) * len(specs):.2f} in all",
+          file=sys.stderr)
+
+    with modal.enable_output(), app.run():
+        # Every download first: a model's time limit starts when its backend is
+        # made, and must not run down while another model's weights arrive.
+        for spec in specs.values():
+            fetch.remote(spec["repo"], spec["revision"])
+        opened = {}
+        for name, spec in specs.items():
+            model = Model(repo=spec["repo"], revision=spec["revision"],
+                          args=json.dumps(spec["args"]))
+
+            def call(body, left, model=model):
+                return asyncio.run(asyncio.wait_for(model.complete.remote.aio(body), left))
+
+            opened[name] = Served(spec, call, minutes)
+        yield {role: (opened[name], specs[name]) for role, name in names.items()}
+
+
+def warm_up(backends: list) -> None:
+    """Start every model at once, so no GPU sits billed and idle while another
+    one loads. One fixed, content-free message each; it changes no later reply."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def ping(backend):
+        backend.complete([{"role": "user", "content": "Reply with the single word: ready"}], 0)
+
+    unique = list({id(b): b for b in backends}.values())
+    with ThreadPoolExecutor(len(unique)) as pool:
+        list(pool.map(ping, unique))

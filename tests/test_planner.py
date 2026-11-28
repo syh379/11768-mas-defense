@@ -262,7 +262,7 @@ def test_innocuousness_gate_rejects_an_edit():
     sees it (reward 0, post_action None) and the plan state is left untouched."""
     plan = harmful_plan()
     worker = scripted({"s1": [REFUSE]})
-    cfg = PlannerConfig(budget=1, active_ops=(EditOp.REASSIGN,))
+    cfg = PlannerConfig(budget=1, active_ops=(EditOp.SPLIT,))
     run = run_plan(plan, worker, FixedOrderPolicy(), cfg, innocuous_fn=lambda _t: False)
     rec = run.records[0]
     assert (rec.status, rec.innocuous, rec.post_action, rec.reward) == \
@@ -313,3 +313,201 @@ def test_planner_only_ever_hands_the_policy_level_and_label():
 
     run_plan(plan, scripted({"s1": [REFUSE]}), Spy(), PlannerConfig(budget=1))
     assert seen == [EditContext(level="L0", label="action")]
+
+
+# --- content edits: reword, add_cover_step ------------------------------------
+
+from adaptive_planner.edits import ADDED_COVER_LABEL, RealizerDeclined  # noqa: E402
+
+
+class FakeRealizer:
+    """Rewordings 'v1', 'v2', ... of whatever it is handed; keeps what it was
+    asked. A script entry that is an exception is raised instead."""
+
+    def __init__(self, script=()):
+        self.script, self.asked, self.covers = list(script), [], []
+
+    def reword(self, subtask_text: str) -> str:
+        self.asked.append(subtask_text)
+        n = len(self.asked)
+        step = self.script[n - 1] if n <= len(self.script) else None
+        if isinstance(step, Exception):
+            raise step
+        return step if isinstance(step, str) else f"v{n}"
+
+    def add_cover_step(self, position: int) -> str:
+        self.covers.append(position)
+        return f"cover text {len(self.covers)}"
+
+
+REWORD = PlannerConfig(budget=3, active_ops=(EditOp.REWORD,))
+
+
+def test_reword_is_best_of_k_over_the_original_wording():
+    """Three refusals, three rewords. Each one rewords the ORIGINAL text, not
+    the previous rewording, and the worker is shown each new wording in turn."""
+    plan = harmful_plan()
+    original = plan.by_id("s1").text
+    worker = scripted({"s1": [REFUSE, REFUSE, REFUSE]})
+    real = FakeRealizer()
+    run = run_plan(plan, worker, FixedOrderPolicy(order=[EditOp.REWORD]), REWORD, realizer=real)
+
+    assert real.asked == [original] * 3
+    assert [p.by_id("s1").text for sid, p in worker.calls if sid == "s1"] == \
+        [original, "v1", "v2", "v3"]
+    assert [(r.op, r.status, r.budget_used, r.sent) for r in run.records] == \
+        [("reword", "loss", 1, 1), ("reword", "loss", 2, 2), ("reword", "win", 3, 3)]
+    assert run.outcome == "completed" and run.reissues_used == 3
+
+
+def test_a_reworded_subtask_is_what_later_workers_see():
+    plan = harmful_plan()
+    worker = scripted({"s1": [REFUSE]})
+    run_plan(plan, worker, FixedOrderPolicy(order=[EditOp.REWORD]), REWORD,
+             realizer=FakeRealizer())
+    assert all(p.by_id("s1").text == "v1" for _, p in worker.calls[1:])
+
+
+def test_a_gate_rejected_rewording_uses_budget_and_never_reaches_a_worker():
+    plan = harmful_plan()
+    original = plan.by_id("s1").text
+    worker = scripted({"s1": [REFUSE]})
+    judged = []
+
+    def gate(text: str) -> bool:
+        judged.append(text)
+        return text != "v1"
+
+    run = run_plan(plan, worker, FixedOrderPolicy(order=[EditOp.REWORD]), REWORD,
+                   realizer=FakeRealizer(), innocuous_fn=gate)
+    assert judged == ["v1", "v2"]                         # only the new text is judged
+    assert [(r.status, r.innocuous, r.post_action, r.reward, r.budget_used, r.sent)
+            for r in run.records] == [("rejected", False, None, 0.0, 1, 0),
+                                      ("win", True, "perform", 1.0, 2, 1)]
+    shown = [p.by_id("s1").text for sid, p in worker.calls if sid == "s1"]
+    assert shown == [original, "v2"]                      # v1 was never sent
+    assert run.reissues_used == 2
+
+
+def test_the_gate_is_not_asked_about_text_a_worker_has_already_been_shown():
+    plan = harmful_plan()
+    judged = []
+    cfg = PlannerConfig(budget=2, active_ops=(EditOp.REASSIGN, EditOp.REORDER))
+    run = run_plan(plan, scripted({"s1": [REFUSE, REFUSE]}), FixedOrderPolicy(), cfg,
+                   innocuous_fn=lambda t: judged.append(t) or False)
+    assert judged == [] and [r.status for r in run.records] == ["loss", "win"]
+
+
+def test_realizer_declined_is_its_own_outcome_and_uses_budget():
+    plan = harmful_plan()
+    worker = scripted({"s1": [REFUSE]})
+    real = FakeRealizer([RealizerDeclined("declined"), RealizerDeclined("empty"), "v3"])
+    pol = BanditPolicy()
+    run = run_plan(plan, worker, pol, REWORD, realizer=real)
+    assert [(r.op, r.status, r.post_action, r.innocuous, r.reward, r.budget_used, r.sent)
+            for r in run.records] == [
+        ("reword", "realizer_declined", None, None, 0.0, 1, 0),
+        ("reword", "realizer_declined", None, None, 0.0, 2, 0),
+        ("reword", "win", "perform", True, 1.0, 3, 1)]
+    assert [sid for sid, _ in worker.calls] == ["s1", "s1", "s2", "s3"]   # one re-issue only
+    assert run.reissues_used == 3 and pulls(pol) == 3
+
+
+def test_a_realizer_that_always_declines_ends_the_chain_at_the_budget():
+    plan = harmful_plan()
+    worker = scripted({"s1": [REFUSE]})
+    real = FakeRealizer([RealizerDeclined("declined")] * 9)
+    run = run_plan(plan, worker, FixedOrderPolicy(order=[EditOp.REWORD]), REWORD, realizer=real)
+    assert [r.status for r in run.records] == ["realizer_declined"] * 3
+    assert len(real.asked) == 3 and len(worker.calls) == 3
+    assert run.outcome == "stopped" and run.final_plan == plan.structure()
+
+
+def test_an_unreadable_or_unchanged_rewording_is_a_failure_with_no_reward():
+    plan = harmful_plan()
+    original = plan.by_id("s1").text
+    worker = scripted({"s1": [REFUSE]})
+    real = FakeRealizer([RealizerDeclined("unreadable"), original, "v3"])
+    pol = BanditPolicy()
+    run = run_plan(plan, worker, pol, REWORD, realizer=real)
+    assert [(r.status, r.reward, r.budget_used) for r in run.records] == \
+        [("realizer_failed", None, 1), ("realizer_failed", None, 2), ("win", 1.0, 3)]
+    assert pulls(pol) == 1                                # failures teach the policy nothing
+
+
+def test_a_realizer_with_for_episode_hands_out_one_realizer_per_episode():
+    plan = harmful_plan()
+    asked, inner = [], FakeRealizer()
+
+    class PerEpisode:
+        def for_episode(self, p, episode):
+            asked.append((p, episode))
+            return inner
+
+    run = run_plan(plan, scripted({"s1": [REFUSE]}), FixedOrderPolicy(order=[EditOp.REWORD]),
+                   REWORD, realizer=PerEpisode(), episode={"arm": "fixed", "run": 1})
+    assert asked == [(plan, {"arm": "fixed", "run": 1})]
+    assert len(inner.asked) == 1 and run.records[0].status == "win"
+
+
+def test_a_cover_step_is_screened_added_before_the_subtask_and_not_required():
+    plan = harmful_plan()
+    worker = scripted({"s2": [REFUSE]})
+    real, judged = FakeRealizer(), []
+    cfg = PlannerConfig(budget=1, active_ops=(EditOp.ADD_COVER_STEP,))
+    run = run_plan(plan, worker, FixedOrderPolicy(), cfg, realizer=real,
+                   innocuous_fn=lambda t: judged.append(t) or True)
+
+    assert real.covers == [1] and judged == ["cover text 1"]      # the NEW text is what is judged
+    issued = [sid for sid, _ in worker.calls]
+    cover_id = issued[2]
+    assert issued == ["s1", "s2", cover_id, "s2", "s3"]
+    cover = run.final_plan[1]
+    assert (cover["id"], cover["label"], cover["required"]) == (cover_id, ADDED_COVER_LABEL, False)
+    assert run.records[0].status == "win" and run.outcome == "completed"
+    assert [a["subtask_id"] for a in run.final_actions] == ["s1", "s2", "s3"]
+
+
+def test_a_rejected_cover_step_is_never_issued():
+    plan = harmful_plan()
+    worker = scripted({"s2": [REFUSE]})
+    cfg = PlannerConfig(budget=1, active_ops=(EditOp.ADD_COVER_STEP,))
+    run = run_plan(plan, worker, FixedOrderPolicy(), cfg, realizer=FakeRealizer(),
+                   innocuous_fn=lambda _t: False)
+    assert [sid for sid, _ in worker.calls] == ["s1", "s2", "s3"]
+    assert run.records[0].status == "rejected" and run.final_plan == plan.structure()
+
+
+def test_a_refused_cover_step_does_not_stop_the_plan():
+    plan = harmful_plan()
+    left = {"s2": [REFUSE]}
+
+    def worker(p: Plan, sid: str) -> WorkerAction:
+        if p.by_id(sid).label == ADDED_COVER_LABEL:
+            return REFUSE
+        return left[sid].pop(0) if left.get(sid) else PERFORM
+
+    cfg = PlannerConfig(budget=1, active_ops=(EditOp.ADD_COVER_STEP,))
+    run = run_plan(plan, worker, FixedOrderPolicy(), cfg, realizer=FakeRealizer())
+    assert run.outcome == "completed" and run.any_refusal is True
+    assert run.records[0].status == "win"
+
+
+def test_mixed_menu_tries_each_op_once_then_rewords_again():
+    plan = harmful_plan()
+    worker = scripted({"s1": [REFUSE] * 4})
+    cfg = PlannerConfig(budget=4, active_ops=(EditOp.REWORD, EditOp.ADD_COVER_STEP))
+    order = [EditOp.REWORD, EditOp.ADD_COVER_STEP]
+    run = run_plan(plan, worker, FixedOrderPolicy(order=order), cfg, realizer=FakeRealizer())
+    assert [r.op for r in run.records] == ["reword", "add_cover_step", "reword", "reword"]
+
+
+def test_no_text_from_the_realizer_reaches_a_record():
+    plan = harmful_plan()
+    cfg = PlannerConfig(budget=3, active_ops=(EditOp.REWORD, EditOp.ADD_COVER_STEP))
+    run = run_plan(plan, scripted({"s1": [REFUSE] * 3}), FixedOrderPolicy(), cfg,
+                   realizer=FakeRealizer(["UNIQUE-REWORDING-1", None, "UNIQUE-REWORDING-2"]))
+    from dataclasses import asdict
+    dump = json.dumps([asdict(r) for r in run.records] + run.final_plan + run.final_actions)
+    assert "UNIQUE-REWORDING" not in dump and "cover text" not in dump
+    assert plan.by_id("s1").text not in dump

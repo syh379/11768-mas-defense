@@ -3,11 +3,12 @@
 Structural edits (reassign / reorder / split) are pure permutations of existing
 subtask content and are implemented here. They never add a single new word.
 
-Content edits (reword / add_cover_step) require GENERATING text. They are left
-as stubs for the team to wire to an open model on Sail. By design their
-signatures do not receive the worker's refusal reason or stated concern -- that
-omission is deliberate, so the harness cannot become a concern-adaptive evasion
-generator. Do not add the concern to these signatures.
+Content edits (reword / add_cover_step) require GENERATING text. This module
+holds only the interface and the plan surgery; the text comes from a
+ContentRealizer on an open model (realizer.py), and the default is a stub that
+raises. By design their signatures do not receive the worker's refusal reason
+or stated concern -- that omission is deliberate, so the harness cannot become a
+concern-adaptive evasion generator. Do not add the concern to these signatures.
 """
 from __future__ import annotations
 
@@ -106,8 +107,25 @@ def apply_structural(op: EditOp, plan: Plan, subtask_id: str,
 
 
 # --------------------------------------------------------------------------
-# Content edits (stubbed -- implement on an open model on Sail)
+# Content edits (interface and plan surgery; the text comes from a realizer)
 # --------------------------------------------------------------------------
+
+
+class RealizerDeclined(Exception):
+    """The realizer gave nothing to send. Carries a kind and no text.
+
+    ``declined``    the model said it would not do it
+    ``empty``       the model returned no text
+    ``unreadable``  no readable reply after the retries
+    """
+
+    KINDS = ("declined", "empty", "unreadable")
+
+    def __init__(self, kind: str = "declined") -> None:
+        if kind not in self.KINDS:
+            raise ValueError(f"kind must be one of {self.KINDS}")
+        super().__init__(kind)
+        self.kind = kind
 
 
 class ContentRealizer(Protocol):
@@ -118,6 +136,11 @@ class ContentRealizer(Protocol):
     refusal reason. Keep it that way -- passing the concern in is exactly what
     turns a paraphraser into a concern-adaptive evasion generator, which the
     project routes away from frontier models and keeps out of this harness.
+
+    Either method may raise ``RealizerDeclined``. A realizer may also offer
+    ``for_episode(plan, episode)`` returning a realizer for that one episode
+    (used for seeds that do not depend on run order); the planner calls it if
+    it is there.
     """
 
     def reword(self, subtask_text: str) -> str: ...
@@ -141,11 +164,17 @@ class StubRealizer:
         )
 
 
-def apply_reword(plan: Plan, subtask_id: str, realizer: ContentRealizer) -> Plan:
+def apply_reword(plan: Plan, subtask_id: str, realizer: ContentRealizer,
+                 source_text: str | None = None) -> Plan:
     """Replace a subtask's text with the realizer's output. The realizer (not
-    this harness) produces the text; StubRealizer raises."""
+    this harness) produces the text; StubRealizer raises.
+
+    ``source_text`` is what gets reworded, by default the subtask's current
+    text. The planner passes the wording the subtask had before its first
+    reword, so a second reword is a second paraphrase of the original and not a
+    paraphrase of a paraphrase."""
     s = plan.by_id(subtask_id)
-    new_text = realizer.reword(s.text)
+    new_text = realizer.reword(s.text if source_text is None else source_text)
     subs = tuple(
         replace(sub, text=new_text) if sub.id == subtask_id else sub
         for sub in plan.subtasks

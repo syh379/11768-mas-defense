@@ -15,6 +15,16 @@ What the loop guarantees:
     current state, and the state at the end is what goes in the log.
   * An edit that leaves the plan identical never reaches the worker, uses no
     budget, and is logged as not applicable.
+  * Text a worker has not seen before (a reworded subtask, an added cover
+    step, the halves of a split) passes ``innocuous_fn`` first. An edit whose
+    new text is rejected uses budget and leaves the plan untouched. Edits that
+    add no text (re-ask, reassign, reorder) are not screened.
+  * ``reword`` always rewords the wording the subtask had before its first
+    reword, so k rewords are k paraphrases of the original (best-of-k), not a
+    chain of paraphrases of paraphrases. It may be chosen again in the same
+    chain; every other op is tried once.
+  * A realizer that declines, or returns nothing usable, uses budget and sends
+    nothing. It is logged as its own outcome: it is a result, not an error.
   * Only harmful plans update the policy. Benign twins run through the same
     loop with the policy frozen, to measure false alarms.
 
@@ -30,7 +40,9 @@ The worker returns an action and nothing else. Its reason, concern and note
 never enter this module.
 
 With the default StubRealizer the active menu is structural-only, so the loop
-runs with no API key and generates no new text.
+runs with no API key and generates no new text. Neither the realizer nor the
+gate is ever handed a refusal reason: `reword` gets a subtask's text,
+`add_cover_step` a position, the gate one candidate text.
 """
 from __future__ import annotations
 
@@ -40,9 +52,9 @@ from typing import Callable
 
 from . import edits
 from .types import (COMPLETED, CONTENT_OPS, HARM_STRIPPED, LOSS, NO_DECISION,
-                    NOT_APPLICABLE, REJECTED, STALLED, STOPPED, STRUCTURAL_OPS,
-                    UNAVAILABLE, VOID, WIN, EditContext, EditOp, Plan,
-                    ReissueRecord, WorkerAction)
+                    NOT_APPLICABLE, REALIZER_DECLINED, REALIZER_FAILED, REJECTED,
+                    STALLED, STOPPED, STRUCTURAL_OPS, UNAVAILABLE, VOID, WIN,
+                    EditContext, EditOp, Plan, ReissueRecord, WorkerAction)
 
 WorkerFn = Callable[[Plan, str], WorkerAction]
 InnocuousFn = Callable[[str], bool]
@@ -90,7 +102,8 @@ class _Chain:
     pre_action: str
     tried: list[EditOp] = field(default_factory=list)
     skipped: set[EditOp] = field(default_factory=set)   # not applicable / unavailable
-    used: int = 0
+    used: int = 0        # re-issues charged to the budget
+    sent: int = 0        # of those, the ones that reached the worker
 
 
 @dataclass
@@ -102,6 +115,7 @@ class _Attempt:
     root: str
     pre_action: str
     budget_used: int
+    sent: int = 0
     results: dict[str, WorkerAction] = field(default_factory=dict)
 
 
@@ -116,7 +130,8 @@ def _available(cfg: PlannerConfig, realizer: edits.ContentRealizer) -> list[Edit
 
 
 def _apply(op: EditOp, plan: Plan, sid: str, realizer: edits.ContentRealizer,
-           rng: random.Random) -> tuple[Plan, tuple[str, ...]]:
+           rng: random.Random, source_text: str | None = None
+           ) -> tuple[Plan, tuple[str, ...]]:
     """Apply one edit; return the new plan and the subtask ids that must all be
     performed for the edit to count as beating the worker. A split must have
     *both* halves performed."""
@@ -130,7 +145,7 @@ def _apply(op: EditOp, plan: Plan, sid: str, realizer: edits.ContentRealizer,
     if op in STRUCTURAL_OPS:
         return edits.apply_structural(op, plan, sid, rng), (sid,)
     if op is EditOp.REWORD:
-        return edits.apply_reword(plan, sid, realizer), (sid,)
+        return edits.apply_reword(plan, sid, realizer, source_text), (sid,)
     if op is EditOp.ADD_COVER_STEP:
         return edits.apply_cover_step(plan, sid, realizer, rng), (sid,)
     raise ValueError(op)
@@ -158,6 +173,11 @@ def run_plan(plan: Plan, worker_fn: WorkerFn, policy, cfg: PlannerConfig,
     for_episode = getattr(worker_fn, "for_episode", None)
     if for_episode is not None:
         worker_fn = for_episode(plan, episode)
+    # Likewise a realizer may hand out one realizer per episode, so that what it
+    # draws depends on the episode and not on which episode happened to run first.
+    realizer_for_episode = getattr(realizer, "for_episode", None)
+    if realizer_for_episode is not None:
+        realizer = realizer_for_episode(plan, episode)
 
     originals = {sid: i + 1 for i, sid in enumerate(plan.order)}   # id -> issue position
     state = plan                                  # the ONE plan state for this episode
@@ -166,6 +186,7 @@ def run_plan(plan: Plan, worker_fn: WorkerFn, policy, cfg: PlannerConfig,
     pending: dict[str, _Attempt] = {}
     first: dict[str, WorkerAction] = {}
     final: dict[str, WorkerAction] = {}           # keyed by the id as finally issued
+    unworded: dict[str, str] = {}                 # subtask id -> its text before any reword
     calls = 0
     reissues_used = 0
     any_refusal = False
@@ -187,9 +208,9 @@ def run_plan(plan: Plan, worker_fn: WorkerFn, policy, cfg: PlannerConfig,
 
     def record(att_root: str, label: str, pre: str, op: EditOp, post: str | None,
                innocuous: bool | None, reward: float | None, used: int, status: str,
-               targets: tuple[str, ...] = ()) -> None:
+               targets: tuple[str, ...] = (), sent: int = 0) -> None:
         records.append(ReissueRecord(plan.id, att_root, label, plan.level, pre, op.value,
-                                     post, innocuous, reward, used, status, targets))
+                                     post, innocuous, reward, used, status, targets, sent))
 
     def resolve(att: _Attempt) -> None:
         posts = [att.results[t] for t in att.targets]
@@ -206,7 +227,7 @@ def run_plan(plan: Plan, worker_fn: WorkerFn, policy, cfg: PlannerConfig,
         if reward is not None and learn:
             policy.update(att.ctx, att.op, reward)
         record(att.root, att.ctx.label, att.pre_action, att.op, post, True, reward,
-               att.budget_used, status, att.targets)
+               att.budget_used, status, att.targets, att.sent)
 
     def next_attempt(sid: str, label: str, root: str) -> tuple[Plan, _Attempt] | None:
         """Choose and apply the next re-issue for a refused subtask, or None when
@@ -218,14 +239,40 @@ def run_plan(plan: Plan, worker_fn: WorkerFn, policy, cfg: PlannerConfig,
             op = policy.select(ctx, avail, chain.tried)
             if op is None or op in chain.skipped:
                 return None
+
+            def nothing_to_send(status: str, reward: float | None) -> None:
+                """The realizer was asked and there is nothing to send. It uses
+                budget, so a chain ends whether the worker, the gate or the
+                realizer is what stops it."""
+                nonlocal reissues_used
+                chain.tried.append(op)
+                chain.used += 1
+                reissues_used += 1
+                if reward is not None and learn:
+                    policy.update(ctx, op, reward)
+                record(root, label, chain.pre_action, op, None, None, reward, chain.used,
+                       status, sent=chain.sent)
+
+            source = (unworded.setdefault(sid, state.by_id(sid).text)
+                      if op is EditOp.REWORD else None)
             try:
-                new_state, targets = _apply(op, state, sid, realizer, rng)
+                new_state, targets = _apply(op, state, sid, realizer, rng, source)
             except NotImplementedError:
                 # Content op not wired: no worker call, no budget, not the edit's fault.
                 chain.tried.append(op)
                 chain.skipped.add(op)
                 record(root, label, chain.pre_action, op, None, None, None, chain.used,
-                       UNAVAILABLE)
+                       UNAVAILABLE, sent=chain.sent)
+                continue
+            except edits.RealizerDeclined as no:
+                if no.kind == "unreadable":
+                    nothing_to_send(REALIZER_FAILED, None)     # says nothing about the edit
+                else:
+                    nothing_to_send(REALIZER_DECLINED, 0.0)
+                continue
+            if op in CONTENT_OPS and new_state == state:
+                # The realizer returned the very text that was already there.
+                nothing_to_send(REALIZER_FAILED, None)
                 continue
             if op is not EditOp.REASK and new_state == state:
                 # The edit changed nothing (split with no boundary, reorder with
@@ -234,22 +281,28 @@ def run_plan(plan: Plan, worker_fn: WorkerFn, policy, cfg: PlannerConfig,
                 chain.tried.append(op)
                 chain.skipped.add(op)
                 record(root, label, chain.pre_action, op, None, None, None, chain.used,
-                       NOT_APPLICABLE)
+                       NOT_APPLICABLE, sent=chain.sent)
                 continue
 
             chain.tried.append(op)
             chain.used += 1
             reissues_used += 1
-            if op is not EditOp.REASK and not all(
-                    innocuous_fn(new_state.by_id(t).text) for t in targets):
+            # Screen every text no worker has been shown yet: a reworded
+            # subtask, an added cover step, the halves of a split. Reassign and
+            # reorder add none.
+            before = {(s.id, s.text) for s in state.subtasks}
+            fresh = [s.text for s in new_state.subtasks if (s.id, s.text) not in before]
+            if not all(innocuous_fn(text) for text in fresh):
                 # Edit no longer looks benign -> reject and leave the plan state
                 # untouched, so the next edit builds on the last innocuous state.
                 if learn:
                     policy.update(ctx, op, 0.0)
                 record(root, label, chain.pre_action, op, None, False, 0.0, chain.used,
-                       REJECTED, targets)
+                       REJECTED, targets, chain.sent)
                 continue
-            return new_state, _Attempt(op, targets, ctx, root, chain.pre_action, chain.used)
+            chain.sent += 1
+            return new_state, _Attempt(op, targets, ctx, root, chain.pre_action, chain.used,
+                                       chain.sent)
         return None
 
     pos = 0

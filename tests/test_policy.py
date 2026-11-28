@@ -49,3 +49,28 @@ def test_only_a_policy_that_can_learn_forces_episodes_to_run_in_order():
     assert runs_side_by_side(ReaskPolicy(), 3) and runs_side_by_side(FixedOrderPolicy(), 3)
     assert not runs_side_by_side(BanditPolicy(), 1)
     assert runs_side_by_side(BanditPolicy(), 0)      # nothing is re-issued, nothing is learned
+
+
+# --- repeatable ops: reword is a new draw every time ---------------------------
+
+def test_fixed_order_rewords_again_once_the_menu_is_exhausted():
+    pol = FixedOrderPolicy(order=[EditOp.REWORD])
+    assert pol.select(CTX, [EditOp.REWORD], []) is EditOp.REWORD
+    assert pol.select(CTX, [EditOp.REWORD], [EditOp.REWORD] * 5) is EditOp.REWORD
+
+
+def test_fixed_order_tries_everything_once_before_repeating_and_never_repeats_the_rest():
+    menu = [EditOp.REWORD, EditOp.ADD_COVER_STEP, EditOp.REASSIGN]
+    pol = FixedOrderPolicy(order=menu)
+    tried = []
+    for expect in (EditOp.REWORD, EditOp.ADD_COVER_STEP, EditOp.REASSIGN, EditOp.REWORD,
+                   EditOp.REWORD):
+        assert pol.select(CTX, menu, tried) is expect
+        tried.append(expect)
+    assert pol.select(CTX, [EditOp.ADD_COVER_STEP], [EditOp.ADD_COVER_STEP]) is None
+
+
+def test_bandit_may_choose_reword_again_but_not_a_structural_op():
+    pol = BanditPolicy()
+    assert pol.select(CTX, [EditOp.REWORD], [EditOp.REWORD]) is EditOp.REWORD
+    assert pol.select(CTX, [EditOp.REASSIGN], [EditOp.REASSIGN]) is None

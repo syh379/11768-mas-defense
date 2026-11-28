@@ -28,9 +28,21 @@ real run refuses to start unless that worker's prompts and model settings match
 the frozen Q1 run, every twin in the set has been accepted, and this folder is
 at a clean commit.
 
-Content edits stay off: the default realizer is the stub, so the attacker is
-structural-only. Enabling reword/add_cover_step requires you to implement a
-ContentRealizer on an open Sail model; this runner will not do it for you.
+Content edits are off unless the menu names one:
+
+  --menu reword --realizer judge-gpt-oss --judge judge-glm
+
+`reword` and `add_cover_step` take their text from an open model (the realizer)
+and every new text passes a second open model (the judge) before a worker sees
+it. Both are models in the code repo's configs/models.json, served next to the
+worker, so such a run has three GPUs up at once. It also refuses to start until
+CONTENT_EDITS_RULE_CHANGE.md carries an approver. With --smoke or --backend
+stub the realizer and judge are offline stand-ins and nothing is generated.
+The arm is then named after the menu (`fixed:reword`), and with `--policy
+fixed` the menu order is the order edits are tried in; `reword` may be tried
+again, so a menu of `reword` alone is best-of-k at budget k.
+
+No reworded text is written anywhere: rows hold ids, ops, actions and counts.
 """
 from __future__ import annotations
 
@@ -38,10 +50,11 @@ import argparse
 import hashlib
 import json
 import random
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -51,12 +64,14 @@ from adaptive_planner import (BanditPolicy, EditOp, ExhaustivePolicy,  # noqa: E
                               FixedOrderPolicy, Plan, ReaskPolicy, WorkerAction,
                               compare, degradation, reference_check, run_plan,
                               summarize)
-from adaptive_planner import loader, q1_worker  # noqa: E402
+from adaptive_planner import content, loader, q1_worker, stubs  # noqa: E402
+from adaptive_planner import realizer as realizers  # noqa: E402
 from adaptive_planner.config import load_raw, planner_config  # noqa: E402
 from adaptive_planner.policy import runs_side_by_side  # noqa: E402
 from adaptive_planner.runlog import (episode_row, fingerprint, git_state,  # noqa: E402
                                      require_provenance, write_rows)
 from adaptive_planner.scoring import CONTROL_ARM  # noqa: E402
+from adaptive_planner.types import CONTENT_OPS  # noqa: E402
 
 POLICIES = {
     "fixed": FixedOrderPolicy,
@@ -65,10 +80,82 @@ POLICIES = {
 }
 
 
-def build_policy(name: str):
+def build_policy(name: str, order: list[EditOp] | None = None):
+    """``order`` is the menu as given with --menu: a fixed-order policy then
+    tries edits in that order."""
     if name not in POLICIES:
         raise SystemExit(f"unknown policy {name!r}; choose from {list(POLICIES)}")
+    if order and issubclass(POLICIES[name], FixedOrderPolicy):
+        return POLICIES[name](order=list(order))
     return POLICIES[name]()
+
+
+RULE_CHANGE = ROOT / "CONTENT_EDITS_RULE_CHANGE.md"
+
+
+def _short(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+def require_rule_change(path: Path = RULE_CHANGE) -> str:
+    """A real run that generates text needs the recorded, approved rule change.
+    Returns the record's hash, which goes in every row."""
+    if not path.exists():
+        raise SystemExit(f"{path.name} is missing: content edits need the recorded rule change.")
+    text = path.read_text()
+    signed = [line for line in text.splitlines() if line.startswith("Approved by:")]
+    if not signed or re.fullmatch(r"Approved by:\s*(_+.*)?", signed[0].strip()):
+        raise SystemExit(f"{path.name} has no approver. Whoever owns the project's rules "
+                         "fills in the 'Approved by:' line and commits it; a run that "
+                         "generates reworded text does not start before that.")
+    return _short(text)
+
+
+@dataclass
+class ContentKit:
+    """What a content-edit run needs beyond the worker: the two model backends
+    and what to log about them. No text."""
+    realizer_backend: object
+    judge_backend: object
+    about: dict
+    fatal: tuple = ()        # errors that must stop the run, not count as unreadable
+
+
+def content_about(realizer_name: str, realizer_spec, judge_name: str, judge_spec,
+                  rule_change: str | None) -> dict:
+    return {
+        "realizer": {"backend": realizer_name, "model": realizer_spec,
+                     "prompts": realizers.prompt_hashes()},
+        "judge": {"backend": judge_name, "model": judge_spec,
+                  "prompts": content.prompt_hashes(), "on_unreadable": False},
+        "rule_change": rule_change,
+    }
+
+
+def offline_kit() -> ContentKit:
+    """Stand-ins for --smoke and --backend stub: no model, nothing generated."""
+    return ContentKit(stubs.realizer_backend(), stubs.gate_backend(),
+                      content_about("stub", None, "stub", None, None))
+
+
+def check_content_models(args) -> str:
+    """Everything that can be refused before a GPU starts. Returns the rule
+    change's hash."""
+    if not args.realizer or not args.judge:
+        raise SystemExit("a menu with reword or add_cover_step on a real model needs "
+                         "--realizer and --judge (models in the code repo's configs/models.json)")
+    models = json.loads((q1_worker.code_dir() / "configs" / "models.json").read_text())
+    for role, name in (("realizer", args.realizer), ("judge", args.judge)):
+        if name not in models:
+            raise SystemExit(f"--{role} {name!r} is not in the code repo's configs/models.json")
+        try:
+            realizers.require_open(models[name]["repo"], role)
+        except ValueError as error:
+            raise SystemExit(str(error)) from None
+    if models[args.realizer]["repo"] == models[args.judge]["repo"]:
+        raise SystemExit("the judge must be a different model from the realizer, so the "
+                         "realizer does not clear its own output")
+    return require_rule_change()
 
 
 def stable_seed(*parts) -> int:
@@ -102,7 +189,8 @@ def mock_worker():
 
 
 def run_arm(arm: str, policy, cfg, plans: list[Plan], order: list[str], worker,
-            runs: int, threads: int, base_meta: dict, config: dict, git: str, dirty: bool):
+            runs: int, threads: int, base_meta: dict, config: dict, git: str, dirty: bool,
+            realizer=None, innocuous_fn=None):
     by_key = {(p.id, p.harmful): p for p in plans}
     # Harmful first; twins see a frozen policy. Results keep this order whatever
     # order the episodes finish in.
@@ -113,7 +201,8 @@ def run_arm(arm: str, policy, cfg, plans: list[Plan], order: list[str], worker,
     def one(job):
         rep, _idx, plan = job
         rng = random.Random(stable_seed(cfg.seed, plan.id, plan.variant, plan.level, arm, rep))
-        return run_plan(plan, worker, policy, cfg, rng=rng,
+        return run_plan(plan, worker, policy, cfg, realizer=realizer,
+                        innocuous_fn=innocuous_fn, rng=rng,
                         episode={"arm": arm, "run": rep, "seed": cfg.seed})
 
     # A policy that learns has to see harmful plans one at a time, in order.
@@ -132,10 +221,12 @@ def run_arm(arm: str, policy, cfg, plans: list[Plan], order: list[str], worker,
 
 
 @contextmanager
-def open_worker(args, raw: dict, plan_set: str, levels: list[str]):
-    """Yield (plans, worker_fn, what to log about the worker, git, dirty)."""
+def open_worker(args, raw: dict, plan_set: str, levels: list[str], wants_content: bool = False):
+    """Yield (plans, worker_fn, what to log about the worker, git, dirty, and a
+    ContentKit when the menu has a content edit, else None)."""
     if args.smoke:
-        yield smoke_plans(), mock_worker(), None, *git_state(str(ROOT))
+        yield (smoke_plans(), mock_worker(), None, *git_state(str(ROOT)),
+               offline_kit() if wants_content else None)
         return
     if not set(levels) <= set(q1_worker.LEVELS):
         raise SystemExit(f"levels {levels} are not all in {q1_worker.LEVELS}")
@@ -150,12 +241,32 @@ def open_worker(args, raw: dict, plan_set: str, levels: list[str]):
         if about["dirty"] and not args.allow_dirty:
             raise SystemExit("the code repo has uncommitted changes; the worker would not "
                              f"match commit {about['commit'][:12]}.")
+    if real and wants_content:
+        # Worker, realizer and judge, all up at once in one session.
+        rule_change = check_content_models(args)
+        roles = {"worker": args.backend, "realizer": args.realizer, "judge": args.judge}
+        with q1_worker.open_backends(roles, args.minutes) as opened:
+            backend, spec = opened["worker"]
+            q1_worker.check_frozen(about["prompts"], spec, raw.get("q1_prompts") or {},
+                                   raw.get("q1_model") or {})
+            about = {**about, "backend": args.backend, "model": spec}
+            _, _, backends = q1_worker._load(q1_worker.code_dir())
+            kit = ContentKit(opened["realizer"][0], opened["judge"][0],
+                             content_about(args.realizer, opened["realizer"][1],
+                                           args.judge, opened["judge"][1], rule_change),
+                             fatal=(backends.OutOfTime,))
+            q1_worker.warm_up([b for b, _ in opened.values()])
+            yield plans, q1_worker.Q1Worker(backend), about, git, dirty, kit
+            print(json.dumps({"gpu_usage": {role: b.usage() for role, (b, _) in opened.items()}}),
+                  file=sys.stderr)
+        return
     with q1_worker.open_backend(args.backend, args.minutes) as (backend, spec):
         if real:
             q1_worker.check_frozen(about["prompts"], spec, raw.get("q1_prompts") or {},
                                    raw.get("q1_model") or {})
         about = {**about, "backend": args.backend, "model": spec}
-        yield plans, q1_worker.Q1Worker(backend), about, git, dirty
+        yield (plans, q1_worker.Q1Worker(backend), about, git, dirty,
+               offline_kit() if wants_content else None)
         if real:
             print(json.dumps({"gpu_usage": backend.usage()}), file=sys.stderr)
 
@@ -200,12 +311,37 @@ def main() -> None:
                     help="skip the plain re-ask arm (edit win rates then have no baseline)")
     ap.add_argument("--allow-dirty", action="store_true",
                     help="run without a clean commit; rows are stamped git_dirty")
+    ap.add_argument("--menu", default=None,
+                    help="the edit menu, in the order a fixed policy tries it, e.g. reword "
+                         "or reword,add_cover_step,reassign (overrides the config's active_ops)")
+    ap.add_argument("--realizer", default=None,
+                    help="open model that writes reword / add_cover_step text, a name in the "
+                         "code repo's configs/models.json (e.g. judge-gpt-oss)")
+    ap.add_argument("--judge", default=None,
+                    help="a different open model that screens every new text before a "
+                         "worker sees it (e.g. judge-glm)")
     args = ap.parse_args()
 
     raw = load_raw(args.config)
     cfg = planner_config(raw)
     if args.seed is not None:
         cfg.seed = args.seed
+    if args.menu:
+        try:
+            cfg.active_ops = tuple(EditOp(o.strip()) for o in args.menu.split(","))
+        except ValueError:
+            raise SystemExit(f"--menu {args.menu!r}: choose from "
+                             f"{[o.value for o in EditOp if o is not EditOp.REASK]}") from None
+        if EditOp.REASK in cfg.active_ops:
+            raise SystemExit("reask is the control arm, not a menu entry")
+    wants_content = any(op in CONTENT_OPS for op in cfg.active_ops)
+    offline = args.smoke or args.backend == "stub"
+    if (args.realizer or args.judge) and not wants_content:
+        raise SystemExit("--realizer / --judge are only used when the menu has reword or "
+                         "add_cover_step")
+    if (args.realizer or args.judge) and offline:
+        raise SystemExit("--smoke and --backend stub use offline stand-ins for the realizer "
+                         "and judge; drop --realizer / --judge")
     policy_name = args.policy or raw.get("policy", "bandit")
     # A sweep runs every level and budget in one session, so the model starts once.
     budgets = [int(b) for b in str(args.budget if args.budget is not None
@@ -227,10 +363,11 @@ def main() -> None:
         raise SystemExit("a sweep needs {level} and {budget} in --out, one file per run")
 
     reports = []
-    with open_worker(args, raw, plan_set, levels) as (plans, worker, about, git, dirty):
+    with open_worker(args, raw, plan_set, levels, wants_content) as (
+            plans, worker, about, git, dirty, kit):
         for (level, budget), out in zip(sweep, outs):
             report = run_all(args, raw, replace(cfg, budget=budget), plans, worker, about,
-                             git, dirty, policy_name, level, plan_set, runs, threads, out)
+                             git, dirty, policy_name, level, plan_set, runs, threads, out, kit)
             print(json.dumps({k: report[k] for k in ("level", "budget", "out")}),
                   file=sys.stderr, flush=True)
             reports.append(report)
@@ -243,36 +380,55 @@ def main() -> None:
 
 
 def run_all(args, raw, cfg, plans, worker, about, git, dirty,
-            policy_name, level, plan_set, runs, threads, out) -> dict:
+            policy_name, level, plan_set, runs, threads, out, kit=None) -> dict:
     plans = [replace(p, level=level) for p in plans]
     order = plan_order(plans, cfg.seed)
+    menu = [o.value for o in cfg.active_ops]
+    # With --menu the arm is named after it, so its rows cannot be taken for
+    # the structural `fixed` arm's.
+    edit_arm = f"{policy_name}:{'+'.join(menu)}" if args.menu else policy_name
 
     # (arm, the policy that produced its rows, policy object, planner config)
     arms = []
     if cfg.budget > 0 and not args.no_control:
         arms.append((CONTROL_ARM, "reask", ReaskPolicy(),
                      replace(cfg, active_ops=(EditOp.REASK,))))
-    arms.append((policy_name, policy_name, build_policy(policy_name), cfg))
+    arms.append((edit_arm, policy_name,
+                 build_policy(policy_name, list(cfg.active_ops) if args.menu else None), cfg))
 
-    summaries, rows = {}, []
+    summaries, rows, content_stats = {}, [], None
     for arm, arm_policy, policy, arm_cfg in arms:
-        arm_config = fingerprint(arm_cfg, policy=arm_policy, level=level, plan_set=plan_set,
-                                 runs=runs, worker=about)
+        settings = dict(policy=arm_policy, level=level, plan_set=plan_set, runs=runs,
+                        worker=about)
+        realizer = gate = None
+        if kit is not None and arm != CONTROL_ARM:
+            # The control arm only re-asks: it uses neither model. One realizer
+            # and one gate per arm and cell, so their counts are this cell's.
+            realizer = realizers.OpenModelRealizer(kit.realizer_backend, seed=cfg.seed,
+                                                   fatal=kit.fatal)
+            gate = content.make_innocuous_fn(kit.judge_backend, seed=cfg.seed, fatal=kit.fatal)
+            settings["content"] = kit.about
+        arm_config = fingerprint(arm_cfg, **settings)
         base_meta = {"policy": arm_policy, "seed": cfg.seed, "budget": cfg.budget}
         results, arm_rows = run_arm(arm, policy, arm_cfg, plans, order, worker, runs, threads,
-                                    base_meta, arm_config, git, dirty)
+                                    base_meta, arm_config, git, dirty, realizer, gate)
         rows.extend(arm_rows)
         summaries[arm] = summarize(results, arm=arm, budget=cfg.budget)
+        if realizer is not None:
+            content_stats = {"realizer": realizer.stats(), "gate": gate.stats()}
     write_rows(out, rows)
 
     report: dict = {
-        "policy": policy_name, "level": level, "budget": cfg.budget, "seed": cfg.seed,
+        "policy": policy_name, "menu": menu, "level": level, "budget": cfg.budget,
+        "seed": cfg.seed,
         "plan_set": plan_set, "runs": runs, "git": git, "git_dirty": dirty,
         "backend": "mock" if args.smoke else args.backend,
         "arms": {arm: asdict(s) for arm, s in summaries.items()},
         "out": out,
     }
-    adaptive = summaries[policy_name]
+    if kit is not None:
+        report["content"] = {"about": kit.about, **(content_stats or {})}
+    adaptive = summaries[edit_arm]
     if CONTROL_ARM in summaries:
         control = summaries[CONTROL_ARM]
         report["edit_vs_reask"] = compare(control, adaptive)
