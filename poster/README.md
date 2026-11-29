@@ -13,10 +13,12 @@ Text is never under 24 pt (the HTML styles and `MIN` in `make_figures.py`). Chec
 
 ## Canva
 
-Import `poster-canva.pdf` into Canva, not `poster.pdf`. Canva's import of Chrome's PDF drops bold, runs words together and loses some labels. `poster-canva.pdf` has no images: the boxes, rules and figures are vectors, sharp at any zoom or print size, and the poster's text sits on top as plain Arial, which Canva keeps editable. Canva opens it as a 48 x 36 in design. Body paragraphs stay editable in Canva. Text inside the figures, and the headings, headline claims, short labels and references (listed in `canva/mark.js`, because Canva merged or re-spaced them), are vector outlines instead: change those in `content.json` or `make_figures.py` and rebuild.
+To print, send `poster.pdf`: it is vector, 48 x 36 in, with fonts embedded, and needs no Canva.
+
+For Canva, import `poster-canva.pdf`, not `poster.pdf`. Canva's import mangles Chrome's PDF text and flattens detailed vector art into low-resolution images on its own. In `poster-canva.pdf` the boxes, bars and rules are plain vector shapes, the figures and the headings, claims, short labels and references (listed in `canva/mark.js`) are images rendered at 300 dpi, and the body text is plain Arial that Canva keeps editable. Canva opens it as a 48 x 36 in design. Change the image parts in `content.json` or `make_figures.py` and rebuild (it takes a few minutes).
 
 ```bash
-pip install reportlab pypdf fonttools
+pip install reportlab fonttools
 poster/canva/build.sh
 ```
 

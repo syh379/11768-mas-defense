@@ -50,6 +50,43 @@ def anchored(text, x, size, anchor, bold, italic=False):
     return x - (w / 2 if anchor == "middle" else w if anchor == "end" else 0)
 
 
+def markers(root):
+    """Replace marker-end arrowheads with explicit triangles (svglib drops some markers)."""
+    import math
+    defs = {}
+    for m in root.iter(f"{{{SVG}}}marker"):
+        tip = m.find(f"{{{SVG}}}path")
+        defs[m.get("id")] = (float(m.get("refX")), float(m.get("refY")), float(m.get("markerWidth")),
+                             tip.get("fill") if tip is not None else INK)
+    parents = {c: p for p in root.iter() for c in p}
+    for el in list(root.iter(f"{{{SVG}}}path")):
+        ref = el.get("marker-end")
+        if not ref:
+            continue
+        rx, ry, mw, fill = defs[ref[5:-1]]
+        pts, x, y = [], 0.0, 0.0
+        for cmd, nums in re.findall(r"([MLHV])\s*([-\d.\s,]+)", el.get("d")):
+            v = [float(t) for t in re.findall(r"-?[\d.]+", nums)]
+            if cmd in "ML":
+                x, y = v[0], v[1]
+            elif cmd == "H":
+                x = v[0]
+            else:
+                y = v[0]
+            pts.append((x, y))
+        (x0, y0), (x1, y1) = pts[-2], pts[-1]
+        a = math.atan2(y1 - y0, x1 - x0)
+        k = float(el.get("stroke-width", 1)) * mw / 10  # markerUnits=strokeWidth, viewBox 10 wide
+        tri = []
+        for px, py in ((0, 0), (10, 5), (0, 10)):
+            lx, ly = (px - rx) * k, (py - ry) * k
+            tri.append(f"{x1 + lx * math.cos(a) - ly * math.sin(a):.2f} {y1 + lx * math.sin(a) + ly * math.cos(a):.2f}")
+        del el.attrib["marker-end"]
+        head = ET.Element(f"{{{SVG}}}path", {"d": "M" + " L".join(tri) + "Z", "fill": fill})
+        parent = parents[el]
+        parent.insert(list(parent).index(el) + 1, head)
+
+
 def outline_svg(src, dst):
     tree = ET.parse(src)
     root = tree.getroot()
@@ -73,6 +110,7 @@ def outline_svg(src, dst):
         parent = parents[t]
         parent.insert(list(parent).index(t), p)
         parent.remove(t)
+    markers(root)
     tree.write(dst, encoding="unicode")
 
 
@@ -81,30 +119,45 @@ def rgb(css):
     return f"#{r:02x}{g:02x}{b:02x}"
 
 
-def labels_svg(blocks, dst, w=4608, h=3456, ascent=1854 / 2048):
+def block_paths(b, ascent=1854 / 2048):
+    """A text block's lines as outline paths, in page coordinates (CSS pixels)."""
+    out = []
+    st = lambda s: (s["weight"] >= 600, s["italic"])
+    for line in b["lines"]:
+        runs = []
+        for r in line["runs"]:
+            t = r["t"].upper() if r["style"].get("upper") else r["t"]
+            if runs and runs[-1][1] == r["style"]:
+                runs[-1][0] += t
+            else:
+                runs.append([t, r["style"]])
+        runs[-1][0] = runs[-1][0].rstrip()
+        total = sum(width(t, s["size"], *st(s)) for t, s in runs)
+        if b["align"] in ("center", "-webkit-center"):
+            x = (line["left"] + line["right"]) / 2 - total / 2
+        elif b["align"] in ("right", "end"):
+            x = line["right"] - total
+        else:
+            x = line["left"]
+        y = line["top"] + ascent * line["size"]
+        for t, s in runs:
+            out.append(f'<path fill="{rgb(s["color"])}" d="{path(t, x, y, s["size"], *st(s))}"/>')
+            x += width(t, s["size"], *st(s))
+    return out
+
+
+def label_svgs(blocks, pad=6):
+    """Each block marked raster by mark.js as its own small SVG of outlines: [(x, y, w, h, svg)] in CSS pixels."""
     out = []
     for b in blocks:
         if not b.get("raster"):
             continue
-        for line in b["lines"]:
-            runs = []
-            for r in line["runs"]:
-                t = r["t"].upper() if r["style"].get("upper") else r["t"]
-                if runs and runs[-1][1] == r["style"]:
-                    runs[-1][0] += t
-                else:
-                    runs.append([t, r["style"]])
-            runs[-1][0] = runs[-1][0].rstrip()
-            st = lambda s: (s["weight"] >= 600, s["italic"])
-            total = sum(width(t, s["size"], *st(s)) for t, s in runs)
-            if b["align"] in ("center", "-webkit-center"):
-                x = (line["left"] + line["right"]) / 2 - total / 2
-            elif b["align"] in ("right", "end"):
-                x = line["right"] - total
-            else:
-                x = line["left"]
-            y = line["top"] + ascent * line["size"]
-            for t, s in runs:
-                out.append(f'<path fill="{rgb(s["color"])}" d="{path(t, x, y, s["size"], *st(s))}"/>')
-                x += width(t, s["size"], *st(s))
-    open(dst, "w").write(f'<svg xmlns="{SVG}" viewBox="0 0 {w} {h}" width="{w}" height="{h}">{"".join(out)}</svg>')
+        x0 = min(l["left"] for l in b["lines"]) - pad
+        x1 = max(l["right"] for l in b["lines"]) + pad
+        y0 = min(l["top"] for l in b["lines"]) - pad
+        y1 = max(l["bottom"] for l in b["lines"]) + pad
+        w, h = x1 - x0, y1 - y0
+        body = "".join(block_paths(b))
+        out.append((x0, y0, w, h, f'<svg xmlns="{SVG}" viewBox="{x0:.2f} {y0:.2f} {w:.2f} {h:.2f}" '
+                                  f'width="{w:.2f}" height="{h:.2f}">{body}</svg>'))
+    return out

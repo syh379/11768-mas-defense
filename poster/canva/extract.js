@@ -63,8 +63,30 @@ document.fonts.ready.then(() => {
     blocks.push({tag: c.tagName.toLowerCase(), cls: c.className, align: cs.textAlign, raster: !!c.closest("[data-raster]"),
                  lines: lines.map(l => ({top: l.top, bottom: l.bottom, left: l.left, right: l.right, lh: l.lh, size: l.size, runs: l.runs}))});
   }
+  // Boxes, bars and rules: every element's background and borders, in document order.
+  const shapes = [], images = [];
+  const none = c => !c || c === "transparent" || /rgba\(.*,\s*0\)$/.test(c);
+  for (const el of [document.querySelector(".page"), ...document.querySelectorAll(".page *")]) {
+    const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const radius = cs.borderTopLeftRadius.endsWith("%") ? Math.min(r.width, r.height) * parseFloat(cs.borderTopLeftRadius) / 100
+                                                         : parseFloat(cs.borderTopLeftRadius) || 0;
+    const sides = {};
+    for (const side of ["top", "right", "bottom", "left"]) {
+      const w = parseFloat(cs[`border-${side}-width`] || cs.getPropertyValue(`border-${side}-width`));
+      const style = cs.getPropertyValue(`border-${side}-style`);
+      if (w > 0 && style !== "none") sides[side] = {w, style, color: cs.getPropertyValue(`border-${side}-color`)};
+    }
+    const bg = cs.backgroundColor;
+    if (!none(bg) || Object.keys(sides).length)
+      shapes.push({x: r.left, y: r.top, w: r.width, h: r.height, radius, fill: none(bg) ? null : bg, sides});
+    if (el.tagName === "IMG") {
+      const pad = parseFloat(cs.paddingLeft) || 0;
+      images.push({src: el.getAttribute("src"), x: r.left + pad, y: r.top + pad, w: r.width - 2 * pad, h: r.height - 2 * pad});
+    }
+  }
   const out = document.createElement("pre");
   out.id = "out";
-  out.textContent = JSON.stringify(blocks);
+  out.textContent = JSON.stringify({blocks, shapes, images});
   document.body.appendChild(out);
 });
