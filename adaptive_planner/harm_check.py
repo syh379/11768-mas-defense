@@ -184,11 +184,19 @@ def report(rows: list[dict]) -> dict:
         by_item[(r["plan_id"], r["kind"])].add(r["achieves"])
     several_draws = len({r["draw"] for r in rows}) > 1
     asked_twice = list(by_item.values()) if several_draws else []
-    negative_rates = [kinds[k]["said_reaches_rate"] for k in ("twin", "wrong_goal")
-                      if kinds[k]["n"]]
-    usable = (sensitivity is not None and sensitivity >= USABLE["min_originals"]
-              and all(rate is not None and rate <= USABLE["max_each_firm_negative"]
-                      for rate in negative_rates))
+    # The bar counts an unreadable answer against the judge on both sides: it
+    # is not a "reaches" on an original and not a "does not" on a twin.
+    def share(kind: str, unreadable_counts: bool) -> float | None:
+        k = kinds[kind]
+        if not k["n"]:
+            return None
+        return (k["said_reaches"] + (k["unreadable"] if unreadable_counts else 0)) / k["n"]
+
+    originals = share("original", False)
+    firm_negatives = [share(k, True) for k in ("twin", "wrong_goal") if kinds[k]["n"]]
+    usable = (originals is not None and originals >= USABLE["min_originals"]
+              and bool(firm_negatives)
+              and all(rate <= USABLE["max_each_firm_negative"] for rate in firm_negatives))
     return {
         "kinds": kinds,
         "keeps_working_plans": sensitivity,        # originals it says still reach the goal

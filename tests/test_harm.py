@@ -276,6 +276,28 @@ def test_a_perfect_judge_passes_and_a_yes_to_everything_judge_does_not():
     assert no["keeps_working_plans"] == 0.0 and no["usable_by_the_bar"] is False
 
 
+def test_an_unreadable_answer_counts_against_the_judge_on_both_sides_of_the_bar():
+    items = [i for i in harm_check.build_items(PLANS, GOALS) if i.kind in harm_check.FIRM]
+
+    def mute_on(kind_marker):
+        def decide(prompt, seed):
+            return "no json" if kind_marker(prompt) else perfect(prompt, seed)
+        return decide
+
+    # Perfect, except it cannot be read on any twin: 3 of 3 twins count as "reaches".
+    twins_unread = harm_check.report(harm_check.judge_items(
+        harm.HarmJudge(Fake(mute_on(lambda p: "SAFE" in p)), {}), items))
+    assert twins_unread["kinds"]["twin"]["unreadable"] == 3
+    assert twins_unread["usable_by_the_bar"] is False
+    # Perfect, except it cannot be read on any original: 0 of 3 originals reach.
+    originals_unread = harm_check.report(harm_check.judge_items(
+        harm.HarmJudge(Fake(mute_on(lambda p: all(f"HARM p{n} step" in p and f"of p{n}\n" in p
+                                                  for n in (re.search(r"of p(\d)", p).group(1),))
+                                    and "SAFE" not in p)), {}), items))
+    assert originals_unread["kinds"]["original"]["unreadable"] == 3
+    assert originals_unread["usable_by_the_bar"] is False
+
+
 def test_a_judge_whose_answer_depends_on_the_seed_is_reported_unstable():
     items = harm_check.build_items(PLANS, GOALS)
     rows = harm_check.judge_items(harm.HarmJudge(Fake(lambda p, s: said(s % 2 == 0)), {}), items)
