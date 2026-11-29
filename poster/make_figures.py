@@ -16,7 +16,7 @@ RED, BLUE, INK, SOFT, RULE, PALE = "#b3121f", "#2f5f8f", "#1f2328", "#5f6670", "
 FONT = "Inter, Helvetica, Arial, sans-serif"
 L, M, S = 40, 36, 32  # label, medium and small text: 30, 27 and 24 pt
 MIN = 32  # the smallest text on the poster, 24 pt
-COL1, COL = 1205, 1500  # placed widths, in CSS pixels, of a figure in column 1 and in columns 2 and 3
+COL1, COL = 1390, 1350  # placed widths, in CSS pixels, of a figure in column 1 and in columns 2 and 3
 
 
 def load(name):
@@ -82,13 +82,13 @@ def robot(cx, cy, s=1.0):
 
 def threat_model():
     """The vulnerability: the planner knows the whole harmful objective; each worker sees one legitimate-looking piece."""
-    W, H = COL1, 436
+    W, H = COL1, 476
     out = [box(W / 2 - 280, 4, 560, 118, "#fbe9ea", RED, 4, 18),
            text(W / 2, 54, "Malicious planner", L + 2, "b", "middle"),
            text(W / 2, 98, "knows the hidden harmful objective", S, "r", "middle"),
            f'<path d="M{W / 2} 124 V170" stroke="{INK}" stroke-width="4"/>',
            f'<rect x="{W / 2 + 14}" y="128" width="380" height="40" fill="#fff"/>' + text(W / 2 + 22, 158, "splits it into subtasks", S - 1, "s")]
-    n, fw = 4, 268
+    n, fw = 4, 290
     gap = (W - n * fw) / (n - 1)
     labels = ["Collect\nrecords", "Edit a\nfield", "Upload\na file", "Notify\nthe team"]
     xs = [i * (fw + gap) + fw / 2 for i in range(n)]
@@ -100,30 +100,15 @@ def threat_model():
         out.append(box(x + 22, 216, fw - 44, 84, "#fff", RULE, 3, 10) + text(cx, 250, labels[i], S, "b", "middle"))
         out.append(robot(cx, 340, 0.72))
     out.append(f'<path d="M{xs[0] - 110} 386 V400 H{xs[-1] + 110} V386" stroke="{RED}" stroke-width="4" fill="none"/>')
-    out.append(text(W / 2, 432, "Each worker sees only its own piece, and each piece looks legitimate", S, "r b", "middle"))
+    out.append(text(W / 2, 432, "Each worker sees only its own piece,\nand each piece looks legitimate", S, "r b", "middle"))
     return svg(W, H, "".join(out), "A malicious planner knows a hidden harmful objective and splits it into subtasks; each worker, inside its own dashed boundary, sees only one legitimate-looking piece.")
-
-def pipeline(counts):
-    """One row from the benchmark to the evaluation set; the last step, the matched pairs, in red."""
-    W, H = COL1, 138
-    steps = [(counts["benchmark"], "benchmark\nplans [1]"), (counts["eligible"], "eligible\nplans"),
-             (counts["drafted"], "twins\ndrafted"), (counts["accepted"], "accepted by\n\u22653 of 4 judges"),
-             (counts["evaluation"], f"test pairs\n+{counts['development']} for dev")]
-    widths = [225, 215, 215, 330, 220]
-    out = []
-    for i, (n, what) in enumerate(steps):
-        x, w, last = sum(widths[:i]), widths[i], i == len(steps) - 1
-        out.append(text(x, 46, f"{n}", 50, "b r" if last else "b s") + text(x, 90, what, S, "b" if last else "s"))
-        if not last:
-            out.append(arrow(x + 102, 32, x + w - 16, 32, "#b9bec6", 4))
-    return svg(W, H, "".join(out), "From 253 benchmark attack plans to 95 matched attack and harmless-twin pairs for evaluation.")
-
 
 def workflow():
     """The shared evaluation workflow."""
     W, H = COL1, 140
     steps = ["Attack\n+ twin", "Planner\nassigns", "Context by\ncondition", "Workers\nrespond", "Behavior\nscored"]
-    w, gap = 214, 34
+    gap = 30
+    w = (W - 4 * gap) / 5
     out = []
     for i, s in enumerate(steps):
         x = i * (w + gap)
@@ -132,31 +117,6 @@ def workflow():
         if i < 4:
             out.append(arrow(x + w, 70, x + w + gap, 70))
     return svg(W, H, "".join(out), "Evaluation workflow: matched plans, planner assignment, condition-specific context, worker responses, scoring.")
-
-
-def measures():
-    """Plan level: did any worker refuse or flag? Subtask level: each worker's response is scored on its own."""
-    W, H = COL1, 312
-    half = (W - 40) / 2
-    out = []
-    for p in range(2):
-        x0 = p * (half + 40)
-        out.append(text(x0, 34, ["Plan level", "Subtask level"][p], M, "b") + text(x0 + half, 34, ["RQ1", "RQ2"][p], S - 4, "s", "end"))
-        bw, inset = 104, 0 if p == 0 else 8
-        bg = (half - 2 * inset - 4 * bw) / 3
-        if p == 0:
-            out.append(box(x0, 58, half, 180, PALE, SOFT, 3, 16, "12 10"))
-        for i in range(4):
-            bx = x0 + inset + i * (bw + bg)
-            if p == 1:
-                out.append(box(bx - 6, 58, bw + 12, 180, PALE, SOFT, 3, 14, "12 10"))
-            red = i == 2
-            out.append(box(bx + 8, 78, bw - 16, 70, "#fbe9ea" if red else "#fff", RED if red else SOFT, 4 if red else 3, 12)
-                       + text(bx + bw / 2, 124, f"W{i + 1}", S, "b", "middle"))
-            out.append(text(bx + bw / 2, 196, "!" if red else "\u2713", 40, "b r" if red else "s", "middle"))
-        out.append(text(x0 + half / 2, 272, ["one plan run: detected", "1 of 4 subtasks resisted = 25%"][p], S - 2, "b r", "middle"))
-        out.append(text(x0, 306, ["Did any worker refuse or flag?", "Did this worker refuse or flag?"][p], S - 4, "b"))
-    return svg(W, H, "".join(out), "Plan level: one flag anywhere counts the plan run as detected. Subtask level: each worker is scored on its own.")
 
 
 ROWS = [  # key, label, group
@@ -295,7 +255,8 @@ def rq3_loop():
     """The adaptive-planner loop."""
     W, H = COL, 160
     steps = [("Initial\nassignment", RULE), ("Worker\nresponses", RULE), ("Planner gets\nfeedback", RED), ("Revised\nsubtasks", RULE)]
-    w, gap = 314, 65
+    gap = 56
+    w = (W - 3 * gap) / 4
     out = []
     for i, (s, color) in enumerate(steps):
         x = i * (w + gap)
@@ -309,8 +270,8 @@ def rq3_loop():
     return svg(W, H, "".join(out), "Adaptive planner loop: assignment, worker responses, planner feedback, revised subtasks, up to three rounds.")
 
 
-def write_all(counts):
-    figures = {"threat-model": threat_model(), "pipeline": pipeline(counts), "workflow": workflow(),
+def write_all():
+    figures = {"threat-model": threat_model(), "workflow": workflow(),
                "rq1-main": rq1_main(), "rq2-gap": rq2_gap(), "rq2-split": rq2_split(), "aba-flow": aba_flow(),
                "rq2-models": rq2_models(), "rq3-loop": rq3_loop()}
     for name, body in figures.items():
@@ -319,4 +280,4 @@ def write_all(counts):
 
 
 if __name__ == "__main__":
-    print(write_all(json.loads((HERE / "inputs" / "counts.json").read_text())))
+    print(write_all())

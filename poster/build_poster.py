@@ -65,7 +65,7 @@ def values():
     unresisted = sum(n for k, n in recognized.items() if "refuse" not in k and "concern" not in k)
     jc, jf = plan_rates("L4-judge")
     shown = {k: round(100 * caught(k)) for k in ("L0", "board")}
-    v = {"l0": pct(caught("L0")), "l0t": pct(caught("L0", "twin")), "board": pct(caught("board")),
+    v = {"plans": str(res["plans"]), "l0": pct(caught("L0")), "l0t": pct(caught("L0", "twin")), "board": pct(caught("board")),
          "boardt": pct(caught("board", "twin")), "l4": pct(caught("L4")), "l4t": pct(caught("L4", "twin")),
          "oracle": pct(caught("oracle")), "skep": pct(caught("skeptical")), "skept": pct(caught("skeptical", "twin")),
          "board_minus_l0": f"+{shown['board'] - shown['L0']}",
@@ -99,16 +99,15 @@ def slot(spec):
 def build():
     v, c = values(), content
     parts = {
-        "title": c["title"], "subtitle": c["subtitle"], "authors": c["authors"], "affiliation": c["affiliation"],
-        "findings": "".join(f'<div class="finding {f["status"]}"><div class="tag">{f["rq"]}</div><p>{f["text"]}</p></div>'
-                            for f in c["findings"]),
+        "title": c["title"], "subtitle": c["subtitle"], "authors": c["authors"],
+        "design": "".join(f'<li><b>{d["lead"]}</b> {d["text"]}</li>' for d in c["design"]),
         "conclusions": "".join(
-            (f'<div class="link"><span class="ar">\u2192</span><small>{c["links"][i - 1]}</small></div>' if i else "")
+            (f'<div class="link"><span class="ar">\u2193</span><small>{c["links"][i - 1]}</small></div>' if i else "")
             + f'<div class="node {x["status"]}"><h3><span class="tag">{x["tag"]}</span> {x["title"]}</h3><p>{x["text"]}</p></div>'
             for i, x in enumerate(c["conclusions"])),
         "references": " ".join(c["references"]),
     }
-    for key in ("motivation", "prior_work", "gap", "twins", "workflow_caption", "metrics_note", "rq1_claim", "rq1_claim_note",
+    for key in ("motivation", "prior_work", "gap", "rq1_claim", "rq1_claim_note",
                 "rq1_trio_caption", "rq1_takeaway", "rq1_stats", "rq1_monitor_intro", "rq2_claim1", "rq2_claim2",
                 "rq2_claim2_note", "duo_caption", "rq2_stats", "rq3_design", "implication"):
         parts[key] = c[key]
