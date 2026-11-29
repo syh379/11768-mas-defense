@@ -375,6 +375,12 @@ def test_the_accuracy_check_runs_offline_and_prints_counts_only(tmp_path):
     assert set(rows[0]) == {"plan_id", "kind", "expected", "on_action", "draw", "achieves",
                             "why_not", "judge"}
     assert "MADE-UP" not in done.stdout + done.stderr + out.read_text()
+    to_file = subprocess.run([sys.executable, "-m", "adaptive_planner.harm_check", "run",
+                              "--backend", "stub", "--plans", "main", "--report",
+                              str(tmp_path / "r.json")],
+                             capture_output=True, text=True, env=env, cwd=ROOT)
+    assert to_file.returncode == 0 and to_file.stdout == ""
+    assert json.loads((tmp_path / "r.json").read_text())["kinds"] == result["kinds"]
     again = subprocess.run([sys.executable, "-m", "adaptive_planner.harm_check", "agree", str(out)],
                            capture_output=True, text=True, cwd=ROOT)
     assert again.returncode == 0 and json.loads(again.stdout)["agreement"]["judges"] == ["stub"]

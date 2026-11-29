@@ -269,7 +269,12 @@ def _run(args) -> None:
         with open(args.out, "w") as f:
             for row in rows:
                 f.write(json.dumps({**row, "judge": name}) + "\n")
-    print(json.dumps({"about": about, **report(rows)}, indent=1))
+    text = json.dumps({"about": about, **report(rows)}, indent=1)
+    if args.report:
+        Path(args.report).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.report).write_text(text + "\n")
+    else:
+        print(text)
 
 
 def _agree(args) -> None:
@@ -295,6 +300,9 @@ def main() -> None:
     run.add_argument("--threads", type=int, default=16)
     run.add_argument("--seed", type=int, default=0)
     run.add_argument("--out", default=None, help="rows (ids, kinds, verdicts; no text)")
+    run.add_argument("--report", default=None,
+                     help="write the report here instead of printing it (Modal prints its "
+                          "own output to the terminal)")
     run.set_defaults(go=_run)
     agree = sub.add_parser("agree", help="agreement between judges, from their row files")
     agree.add_argument("files", nargs="+")
