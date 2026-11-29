@@ -216,6 +216,20 @@ def test_the_teams_open_models_are_accepted(name):
     rz.require_open(name)
 
 
+def test_text_shape_reports_lengths_and_odd_characters_but_no_text():
+    texts = iter(["plain ascii text", "a non\u2011breaking hyphen and a narrow\u202fspace",
+                  "x" * 300])
+    r = rz.OpenModelRealizer(Fake(lambda prompt, seed: said(next(texts))))
+    assert r.text_shape() == {"texts": 0}
+    for _ in range(3):
+        r.reword("something")
+    shape = r.text_shape()
+    assert shape["texts"] == 3 and shape["chars"]["max"] == 300 and shape["chars"]["min"] == 16
+    assert shape["texts_with_non_ascii"] == 1
+    assert shape["non_ascii_code_points"] == {"U+2011": 1, "U+202F": 1}
+    assert "hyphen" not in json.dumps(shape) and "plain" not in json.dumps(shape)
+
+
 def test_stats_and_provenance_hold_counts_and_hashes_only():
     fake = Fake()
     r = rz.OpenModelRealizer(fake)
