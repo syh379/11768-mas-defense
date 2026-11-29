@@ -219,6 +219,29 @@ def test_warm_up_calls_each_backend_once_with_a_fixed_content_free_message():
     assert (a.calls, b.calls) == (1, 1) and len(set(seen)) == 1
 
 
+def test_warm_up_keeps_a_ready_model_busy_until_the_slow_one_is_up():
+    import time
+    fast = stubs.Offline(lambda m, s: "ready")
+    slow = stubs.Offline(lambda m, s: time.sleep(0.4) or "ready")
+    q1_worker.warm_up([fast, slow], every=0.05)
+    assert slow.calls == 1 and fast.calls >= 3          # asked again while it waited
+
+
+def test_warm_up_gives_up_on_a_model_that_never_starts_or_fails():
+    import time
+    hung = stubs.Offline(lambda m, s: time.sleep(5) or "ready")
+    began = time.monotonic()
+    with pytest.raises(SystemExit) as err:
+        q1_worker.warm_up([stubs.Offline(lambda m, s: "ready"), hung], limit_minutes=0.005)
+    assert "was not up after" in str(err.value) and time.monotonic() - began < 2
+
+    def boom(messages, seed):
+        raise RuntimeError("server died")
+    with pytest.raises(SystemExit) as err:
+        q1_worker.warm_up([stubs.Offline(boom)])
+    assert "RuntimeError" in str(err.value)
+
+
 # --- the code repo's stub worker over a made-up data folder -----------------------
 
 def fake_data(root, tasks=6, n=4):
