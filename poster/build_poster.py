@@ -106,11 +106,11 @@ def build():
             (f'<div class="link"><span class="ar">\u2192</span><small>{c["links"][i - 1]}</small></div>' if i else "")
             + f'<div class="node {x["status"]}"><h3><span class="tag">{x["tag"]}</span> {x["title"]}</h3><p>{x["text"]}</p></div>'
             for i, x in enumerate(c["conclusions"])),
-        "limitations": " ".join(c["limitations"]), "references": " ".join(c["references"]),
+        "references": " ".join(c["references"]),
     }
     for key in ("motivation", "prior_work", "gap", "twins", "workflow_caption", "metrics_note", "rq1_claim", "rq1_claim_note",
                 "rq1_trio_caption", "rq1_takeaway", "rq1_stats", "rq1_monitor_intro", "rq2_claim1", "rq2_claim2",
-                "rq2_claim2_note", "duo_caption", "rq2_stats", "rq3_design", "implication", "ethics"):
+                "rq2_claim2_note", "duo_caption", "rq2_stats", "rq3_design", "implication"):
         parts[key] = c[key]
     page = (HERE / "template.html").read_text()
     page = re.sub(r"\{\{slot:(\w+)\}\}", lambda m: slot(c["slots"][m[1]]), page)

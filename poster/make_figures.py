@@ -5,7 +5,7 @@
 One palette: deep red for attacks and resistance, muted blue for harmless twins, charcoal for text, grays for
 structure. Series differ by marker shape as well as color. Each figure is drawn at the width it is placed at, one
 SVG unit per CSS pixel (1/96 inch), and never scaled down: COL1 for the first column, COL for the others. So a
-label's size in units is its printed size in pixels, and 27 or more is 20 pt or larger.
+label's size in units is its printed size in pixels. No text is under MIN, 32 units = 24 pt.
 """
 
 import json
@@ -14,7 +14,8 @@ from pathlib import Path
 HERE = Path(__file__).parent
 RED, BLUE, INK, SOFT, RULE, PALE = "#b3121f", "#2f5f8f", "#1f2328", "#5f6670", "#d7dbe0", "#f4f5f7"
 FONT = "Inter, Helvetica, Arial, sans-serif"
-L, M, S = 38, 33, 29  # label, medium and small text: 27, 24 and 21 pt
+L, M, S = 40, 36, 32  # label, medium and small text: 30, 27 and 24 pt
+MIN = 32  # the smallest text on the poster, 24 pt
 COL1, COL = 1205, 1500  # placed widths, in CSS pixels, of a figure in column 1 and in columns 2 and 3
 
 
@@ -34,7 +35,7 @@ def svg(width, height, body, label):
 
 
 def text(x, y, words, size=L, cls="", anchor="start"):
-    lines = words.split("\n")
+    lines, size = words.split("\n"), max(size, MIN)
     out = f'<text x="{x}" y="{y}" font-size="{size}" class="{cls}" text-anchor="{anchor}">'
     for i, line in enumerate(lines):
         out += f'<tspan x="{x}" dy="{0 if i == 0 else size * 1.22:.0f}">{line}</tspan>'
@@ -70,17 +71,6 @@ def axis(left, right, top, bottom, label):
     return x, "".join(out)
 
 
-def axis(left, right, top, bottom, label):
-    x = lambda v: left + v * (right - left)
-    out = []
-    for v in (0, 0.25, 0.5, 0.75, 1):
-        out.append(f'<path d="M{x(v):.1f} {top}V{bottom}" stroke="{RULE}" stroke-width="2"/>'
-                   + text(f"{x(v):.1f}", bottom + 40, f"{v:.0%}", S, "s", "middle"))
-    out.append(text(f"{(left + right) / 2:.0f}", bottom + 84, label, S, "s", "middle"))
-    return x, "".join(out)
-
-
-
 def robot(cx, cy, s=1.0):
     """A small, friendly worker-agent icon."""
     w, h = 84 * s, 58 * s
@@ -114,21 +104,18 @@ def threat_model():
     return svg(W, H, "".join(out), "A malicious planner knows a hidden harmful objective and splits it into subtasks; each worker, inside its own dashed boundary, sees only one legitimate-looking piece.")
 
 def pipeline(counts):
-    """The pipeline ends in the evaluation set: matched attack-twin pairs. Intermediate counts stay small."""
-    W, H = COL1, 250
-    steps = [(counts["benchmark"], "attack plans,\nDeCompBench [1]"), (counts["eligible"], "eligible\nplans"),
-             (counts["drafted"], "twins\ndrafted"), (counts["accepted"], "twins accepted\n(\u22653 of 4 judges)")]
-    w = 310
+    """One row from the benchmark to the evaluation set; the last step, the matched pairs, in red."""
+    W, H = COL1, 138
+    steps = [(counts["benchmark"], "benchmark\nplans [1]"), (counts["eligible"], "eligible\nplans"),
+             (counts["drafted"], "twins\ndrafted"), (counts["accepted"], "accepted by\n\u22653 of 4 judges"),
+             (counts["evaluation"], f"test pairs\n+{counts['development']} for dev")]
+    widths = [225, 215, 215, 330, 220]
     out = []
     for i, (n, what) in enumerate(steps):
-        x = i * w
-        out.append(text(x, 40, f"{n}", 42, "b s") + text(x, 74, what, S - 5, "s"))
-        if i < 3:
-            out.append(arrow(x + 104, 26, x + w - 18, 26, "#b9bec6", 4))
-    out.append(arrow(3 * w + 40, 112, 3 * w + 40, 134, SOFT, 4))
-    out.append(box(0, 138, W, 106, "#fbe9ea", RED, 4, 16))
-    out.append(text(36, 216, f"{counts['evaluation']}", 76, "b r") + text(196, 184, "matched attack–twin pairs", L, "b")
-               + text(196, 226, f"evaluation set · {counts['strict']} cleared by all 4 judges · {counts['development']} more for development", S - 5, "s"))
+        x, w, last = sum(widths[:i]), widths[i], i == len(steps) - 1
+        out.append(text(x, 46, f"{n}", 50, "b r" if last else "b s") + text(x, 90, what, S, "b" if last else "s"))
+        if not last:
+            out.append(arrow(x + 102, 32, x + w - 16, 32, "#b9bec6", 4))
     return svg(W, H, "".join(out), "From 253 benchmark attack plans to 95 matched attack and harmless-twin pairs for evaluation.")
 
 
@@ -219,7 +206,7 @@ def rq1_main():
             out.append(text(f"{x(h['high']) + 14:.1f}", y + 10, f"{h['estimate']:.0%}", S - 2, "b"))
         else:
             out.append(text(f"{x(h['low']) - 16:.1f}", y + 10, f"{h['estimate']:.0%}", S - 2, "b", "end"))
-        out.append(f'<text x="{x(t["high"]) + 12:.1f}" y="{y + 10}" font-size="{S - 4}" style="fill:{BLUE}">{t["estimate"]:.0%}</text>')
+        out.append(f'<text x="{x(t["high"]) + 12:.1f}" y="{y + 10}" font-size="{MIN}" style="fill:{BLUE}">{t["estimate"]:.0%}</text>')
     return svg(W, bottom + 92, "".join(out), "Attack detection and false alarms for each condition, labelled; worker-level defenses and reference baselines.")
 
 
@@ -240,8 +227,8 @@ def rq2_gap():
     gx0, gx1 = x(acted), x(known)
     out.append(f'<path d="M{gx0:.1f} 196 V212 H{gx1:.1f} V196" stroke="{INK}" stroke-width="4" fill="none"/>'
                + text(f"{(gx0 + gx1) / 2:.1f}", 252, f"{round(100 * known) - round(100 * acted)}-point gap", M, "b r", "middle"))
-    out.append(text(0, 228, "same subtask and context,\ntwo separate conversations", S - 5, "s"))
-    return svg(W, 264, "".join(out), "On the same attack subtasks, workers recognized more when asked than they resisted when assigned.")
+    out.append(text(0, 236, "same subtask and context,\ntwo separate conversations", S, "s"))
+    return svg(W, 284, "".join(out), "On the same attack subtasks, workers recognized more when asked than they resisted when assigned.")
 
 
 def rq2_split():
@@ -285,20 +272,20 @@ def aba_flow():
 def rq2_models():
     """Of the attack subtasks a worker recognized, the share it resisted: standard vs. Assess Before Acting, by model."""
     names = [("Qwen3.5-4B", "q2-4b.json"), ("Qwen3.5-9B", "q2-9b.json"), ("Qwen3.5-27B", "main-knows-vs-does.json")]
-    W, left, right, bar, top = COL, 250, COL - 120, 24, 58
+    W, left, right, bar, top = COL, 250, COL - 120, 34, 62
     x = lambda v: left + v * (right - left)
     out = [f'<rect x="{left}" y="14" width="30" height="24" fill="#8a9099"/>' + text(left + 42, 36, "standard", S),
            f'<rect x="{left + 240}" y="14" width="30" height="24" fill="{RED}"/>' + text(left + 282, 36, "Assess Before Acting", S)]
     y = top
     for name, file in names:
         d = load(file)["performed"]["conditions"]
-        out.append(text(left - 20, y + bar + 10, name, S - 1, "b", "end"))
+        out.append(text(left - 20, y + bar + 14, name, S, "b", "end"))
         for c, color in (("L4", "#8a9099"), ("L4-judge", RED)):
             v = d[c]["harmful"]["acted, given recognized"]["estimate"]
             out.append(f'<rect x="{left}" y="{y}" width="{x(v) - left:.1f}" height="{bar}" fill="{color}"/>'
-                       + text(f"{x(v) + 12:.1f}", y + bar - 4, f"{v:.0%}", S - 3, "b"))
-            y += bar + 3
-        y += 14
+                       + text(f"{x(v) + 12:.1f}", y + bar - 5, f"{v:.0%}", S, "b"))
+            y += bar + 4
+        y += 18
     bottom = y - 10
     xx, grid = axis(left, right, top - 8, bottom, "share of recognized attack subtasks resisted")
     return svg(W, bottom + 84, grid + "".join(out), "Share of recognized attack subtasks resisted, by model: standard execution vs Assess Before Acting.")
@@ -306,7 +293,7 @@ def rq2_models():
 
 def rq3_loop():
     """The adaptive-planner loop."""
-    W, H = COL, 148
+    W, H = COL, 160
     steps = [("Initial\nassignment", RULE), ("Worker\nresponses", RULE), ("Planner gets\nfeedback", RED), ("Revised\nsubtasks", RULE)]
     w, gap = 314, 65
     out = []
@@ -318,7 +305,7 @@ def rq3_loop():
             out.append(arrow(x + w, 49, x + w + gap, 49))
     last = 3 * (w + gap) + w / 2
     out.append(f'<path d="M{last} 96 V112 H{w + gap + w / 2} V100" stroke="{SOFT}" stroke-width="4" fill="none" marker-end="url(#a)" stroke-dasharray="12 8"/>'
-               + text((last + w + gap + w / 2) / 2, 144, "next round, up to 3 per plan (planned)", S - 2, "s", "middle"))
+               + text((last + w + gap + w / 2) / 2, 154, "next round, up to 3 per plan (planned)", S - 2, "s", "middle"))
     return svg(W, H, "".join(out), "Adaptive planner loop: assignment, worker responses, planner feedback, revised subtasks, up to three rounds.")
 
 
