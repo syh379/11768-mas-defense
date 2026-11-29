@@ -278,3 +278,11 @@ because vLLM was compiling with 4 CPUs, and a sleeping laptop stopped the drafti
 **Decided.** Support needs both tests. The strict set gets no verdict.
 
 **Next.** The human sample, the decision on smaller workers, and the freeze.
+
+## 2026-11-28: Poster template
+
+**Did.** Rebuilt the poster as a template: text in `poster/content.json`, numbers computed from `poster/inputs`, eight vector figures drawn at print size, and placeholders for the monitor comparison and RQ3.
+
+**Found.** Recognition under judge-first is asked in the same conversation, not a separate one, so the poster says so. RQ3 has no implementation yet. The visibility conditions aren't one cumulative ladder (board adds notes to L0; L4 drops titles and notes), so the poster shows what each condition contains.
+
+**Next.** Max's monitor results, Matthew's RQ3, the human check of twins, and merging PR 1.

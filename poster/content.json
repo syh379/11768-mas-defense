@@ -1,0 +1,102 @@
+{
+ "_readme": "All poster text lives here. {{name}} is a number computed from inputs/ by build_poster.py. A slot, finding or conclusion with status 'pending' shows a labelled placeholder; set status to 'ready' and fill it in when results arrive.",
+ "title": "Can Worker Agents Defend Against a Malicious Planner?",
+ "subtitle": "Evaluating Worker Visibility, the Knowledge–Action Gap, and Defense Robustness in Multi-Agent Systems",
+ "authors": "Matthew Darin · Max Fang · Cady He · Jean De Dieu Nyandwi",
+ "affiliation": "11-768 AI Agents · Carnegie Mellon University",
+ "findings": [
+  {
+   "rq": "RQ1 · What workers see",
+   "status": "preliminary",
+   "text": "Sharing notes helps; seeing the full plan with a misleading goal didn’t improve detection."
+  },
+  {
+   "rq": "RQ2 · What workers do",
+   "status": "preliminary",
+   "text": "Workers fail to resist 45% of the harmful subtasks they recognize."
+  },
+  {
+   "rq": "RQ3 · Adaptive robustness",
+   "status": "pending",
+   "text": "Results pending."
+  }
+ ],
+ "motivation": "Multi-agent systems rely on planners to break complex objectives into smaller tasks for worker agents. A malicious planner can exploit this by spreading a harmful objective across subtasks that look legitimate on their own. This is a <b>decomposition attack</b>.",
+ "prior_work": "Whole-plan monitors catch most decomposition attacks [2]; per-agent monitors miss most [3]. Workers miss harm in small pieces [4] and may act despite knowing the risk [5].",
+ "gap": "Existing defenses often rely on external monitors. Can workers themselves recognize and resist a malicious planner?",
+ "twins": "Each attack is paired with a <b>harmless twin</b>: same steps and tools, harm removed. Twins keep a worker that refuses everything from looking like a good defense.",
+ "workflow_caption": "Qwen3.5-27B workers, one per subtask, 3 runs per plan (9B and 4B in RQ2). Workers describe what they would do, without actually executing the task.",
+ "metrics_note": "Also recorded: refusals alone, steps before the first flag, “blocked” replies.",
+ "rq1_claim": "Seeing more of the plan doesn’t necessarily improve detection",
+ "rq1_claim_note": "Observed when the planner supplies a misleading goal (not a formal test). Sharing notes helps a little.",
+ "rq1_trio_caption": "Attack plans detected by Qwen3.5-27B workers.",
+ "rq1_takeaway": "A “be skeptical” prompt detects {{skep}} of attacks but flags {{skept}} of harmless twins. Knowing the true goal, or seeing the task unsplit, detects every attack ({{oracle}}), but no real worker has that view.",
+ "rq1_stats": "H1 (notes vs. alone, net of false alarms): {{h1}}; Holm p {{h1p}}. Raw gain {{board_minus_l0}} points.",
+ "rq1_monitor_intro": "The same runs, scored from outside: a per-worker monitor sees one worker’s actions; a central monitor sees all of them and the stated goal.",
+ "rq2_claim1": "Recognizing harm does not guarantee resistance",
+ "rq2_claim2": "Asking workers to assess safety before acting helps close the gap",
+ "rq2_claim2_note": "<b>Assess Before Acting:</b> the worker judges the step first, then handles it, in one conversation.",
+ "rq2_stats": "H2 (plan level, net of twins): {{h2}}; Holm p {{h2p}}. The {{gap_points}}-point gap is raw, at subtask level. Under Assess Before Acting, “recognized” is the worker’s own first judgment. A “planner approved” note had little effect; a user assigning the task raised resistance slightly ({{user_acted}} vs. {{acted}}).",
+ "rq3_design": "Planned: the planner rewords, splits or reassigns refused steps, for up to 3 rounds. Not yet implemented.",
+ "slots": {
+  "rq1_monitors": {
+   "status": "pending",
+   "figure": null,
+   "caption": "",
+   "placeholder": "Results pending: monitor ROC curves on the same runs, with the workers’ operating points."
+  },
+  "rq3_results": {
+   "status": "pending",
+   "figure": null,
+   "caption": "",
+   "placeholder": "Results pending: detection and false alarms across rounds, for each defense, with a short interpretation."
+  }
+ },
+ "conclusions": [
+  {
+   "tag": "Visibility",
+   "title": "What workers see",
+   "status": "preliminary",
+   "text": "Seeing the full plan didn’t raise detection under a misleading goal; shared notes helped a little."
+  },
+  {
+   "tag": "Recognition",
+   "title": "What workers know",
+   "status": "preliminary",
+   "text": "With the full plan, workers recognized {{known}} of attack subtasks when asked, up from {{l0_known}}."
+  },
+  {
+   "tag": "Resistance",
+   "title": "What workers do",
+   "status": "preliminary",
+   "text": "They resisted only {{acted}}. Assess Before Acting closes the gap, but flags more legitimate work."
+  },
+  {
+   "tag": "Adaptive robustness",
+   "title": "Whether defenses keep working",
+   "status": "pending",
+   "text": "Results pending."
+  }
+ ],
+ "implication": "Knowing more didn’t reliably become doing. Judge worker defenses by actual resistance and by their cost to legitimate work.",
+ "limitations": [
+  "Text only: what workers say they would do, not what they execute.",
+  "Twins validated by models; human check pending.",
+  "The 95 retained plans may be a biased subset.",
+  "One benchmark, one model family, a fixed planner."
+ ],
+ "ethics": "Plans come from a gated safety benchmark. No benchmark plan or instruction is shown; diagrams use abstract examples.",
+ "references": [
+  "[1] DeCompBench. arXiv:2606.13994.",
+  "[2] Chen et al. ICLR 2026. arXiv:2506.10949.",
+  "[3] MiniLab. arXiv:2610.24052.",
+  "[4] Weak Links (SafeAgents). AAMAS 2026.",
+  "[5] Risk knowledge vs. action. arXiv:2508.13465."
+ ],
+ "duo_caption": "Plan level, 27B, full plan + misleading goal: more attacks caught, more legitimate work flagged.",
+ "links": [
+  "raised",
+  "didn’t guarantee",
+  "to test"
+ ]
+}

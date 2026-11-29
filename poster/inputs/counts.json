@@ -1,0 +1,10 @@
+{
+ "_source": "Counted from the repository on Nov 28, 2026: data/selection.json, data/reserves.json, data/drafts and data/accepted.json (docs/experiments/00, 11, 12).",
+ "benchmark": 253,
+ "eligible": 251,
+ "drafted": 250,
+ "accepted": 103,
+ "evaluation": 95,
+ "development": 8,
+ "strict": 50
+}

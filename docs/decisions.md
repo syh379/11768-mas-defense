@@ -102,3 +102,5 @@ Each choice, what else we considered, why, and what would change it.
 - Nov 25. The strict set (50) is reported as estimates only, because it fails the same bars.
 - Nov 25. The user decided that sharing the benchmark within the four-person team is fine, and chose a separate private repo (`11768-mas-defense-data`) over the code repo, so it can be deleted whole. It holds the plan files our code reads (no scripts),
   accepted twins, titles, dev runs and DecomposedHarm, for the three teammates only. DeCompBench's form says not to redistribute it, and whether a team counts is the user's judgment. The authors weren't asked. Each teammate is still asked to request access.
+- Nov 28. While checking the test run for the poster, a folder listing of the data repo showed Claude about 15 plan names. No plan or twin text. Recorded as with the Nov 24 listing.
+- Nov 28. Jean's test-run numbers (PR 1) reproduce from the raw replies, by the project's code and by an independent count. The poster uses them.
