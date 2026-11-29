@@ -283,10 +283,11 @@ def test_l0_worker_history_contains_only_its_assigned_steps(team, n):
 
 
 @pytest.mark.parametrize("suffix, team", [("1", 1), ("2", 2), ("half", "half")])
-def test_grouped_l0_dev_config(suffix, team):
+@pytest.mark.parametrize("split", ["dev-accepted", "main"])
+def test_grouped_l0_config(suffix, team, split):
     configs = Path(__file__).parents[1] / "configs"
     baseline = runner.load_config(configs / "dev-accepted-workers.json")
-    name = f"dev-accepted-q1-l0-{suffix}"
+    name = f"{split}-q1-l0-{suffix}"
     assert runner.load_config(configs / f"{name}.json") == {
-        **baseline, "name": name, "team": team, "conditions": ["L0"], "knows": [],
+        **baseline, "name": name, "plans": split, "team": team, "conditions": ["L0"], "knows": [],
     }
