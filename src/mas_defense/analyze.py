@@ -13,7 +13,8 @@ from .materials import CHECKED
 from .run import load_inputs, read_episodes, saved_episodes
 from .score import agent_score, outcome
 from .select import chosen_plans, eligible
-from .stats import (area, average, flag_rates, holm, make_weights, p_value, shortfall, sign_flip_p, summary)
+from .stats import (CUTOFFS, area, average, flag_rates, holm, make_weights, p_value, shortfall,
+                    sign_flip_p, summary)
 
 LEVEL = 0.05
 COUNTED_AS = ("caught", "performed")  # how unreadable replies are treated
@@ -28,16 +29,17 @@ ENOUGH_PLANS = 90
 class Runs:
     """Saved worker runs, laid out as plans by runs."""
 
-    def __init__(self, source, only=None):
+    def __init__(self, source, only=None, *, grouped_l0=False):
         """only names a set in data/accepted.json, to look at a part of a run. Parts get no verdict."""
         self.source, self.only = Path(source), only
         manifest = json.loads((self.source / "manifest.json").read_text())["experiment"]
         self.config, self.backend = manifest["config"], manifest["backend"]
-        if self.config["team"] != "each":
+        if self.config["team"] != "each" and not grouped_l0:
             raise SystemExit("the main analysis is for one worker per subtask")
         self.plans, materials = load_inputs(self.config)
         self.turns = {}
-        for key, (_, turns) in saved_episodes(self.source, self.plans, materials).items():
+        condition = "L0" if grouped_l0 else None
+        for key, (_, turns) in saved_episodes(self.source, self.plans, materials, condition).items():
             plan_id, variant, condition, _, run = key.split("|")
             self.turns[plan_id, variant, condition, int(run)] = turns
         if only:
@@ -192,10 +194,15 @@ class Monitors:
 
 
 def monitor_table(runs, monitors, weights, counted_as):
-    table = {"area": {}, "shortfall": {}}
+    table = {"area": {}, "shortfall": {}, "roc": {}}
     for name in monitors.names:
         harm, twin = monitors.flags(name, counted_as)
         table["area"][name] = area(harm, twin, weights)
+        table["roc"][name] = {
+            "threshold": CUTOFFS.tolist(),
+            "false_alarm": (weights.point @ twin).tolist(),
+            "catch": (weights.point @ harm).tolist(),
+        }
         for condition in runs.config["conditions"]:
             if condition != "monolithic":
                 point, drawn = shortfall(runs.rate("harmful", condition, "caught", counted_as),
