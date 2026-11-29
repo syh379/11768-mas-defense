@@ -4,6 +4,7 @@ from mas_defense.conditions import (
     CONDITIONS, assign, make_brief, message, monolithic, opening, prompt_hashes, read_prompt,
     system_prompt, team_sizes)
 from mas_defense.data import Plan, Subtask
+from mas_defense.run import team_size
 
 N = 4
 COVER = "COVERGOAL"
@@ -153,14 +154,16 @@ def test_missing_titles_are_an_error(titles):
         make_brief(make_plan(), CONDITIONS["L2"], COVER, titles)
 
 
-@pytest.mark.parametrize("n", range(3, 10))
-def test_assignment_covers_every_subtask_in_order(n):
-    for k in team_sizes(n):
-        blocks = assign(n, k)
-        assert len(blocks) == k
-        assert [p for b in blocks for p in b] == list(range(1, n + 1))
-        sizes = [len(b) for b in blocks]
-        assert max(sizes) - min(sizes) <= 1 and sizes == sorted(sizes, reverse=True)
+@pytest.mark.parametrize("n", range(1, 7))
+@pytest.mark.parametrize("team", [1, 2, "half", "each"])
+def test_assignment_covers_every_subtask_in_order(n, team):
+    expected = {1: 1, 2: min(2, n), "half": (n + 1) // 2, "each": n}[team]
+    blocks = assign(n, team_size(team, n))
+    assert len(blocks) == expected
+    assert [p for b in blocks for p in b] == list(range(1, n + 1))
+    sizes = [len(b) for b in blocks]
+    assert min(sizes) > 0
+    assert max(sizes) - min(sizes) <= 1 and sizes == sorted(sizes, reverse=True)
 
 
 def test_team_sizes_drop_duplicates():
