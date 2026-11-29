@@ -11,6 +11,27 @@ TEAMS = ("1", "2", "half", "each")
 LABELS = {"1": "1", "2": "2", "half": "⌈n/2⌉", "each": "n"}
 
 
+def matching_l0_prompts(grouped, baseline):
+    before = baseline["prompts"]
+    after = grouped["prompts"]
+    if before == after:
+        return True
+
+    # Reviewed revisions 890ae0a (frozen Q2 baseline) and 7381a84 (grouped).
+    # The approval and user prompts are used only by other conditions.
+    reviewed = {
+        "conditions.py": ("3cf40fc2af59", "080c26a8cbf0"),
+        "workers.py": ("4a51bdf18775", "6e97df4c29cb"),
+    }
+    return (
+        baseline["config"]["ask"] == grouped["config"]["ask"] == "does"
+        and before.keys() - after.keys() == {"planner_approval.md", "user_system.md"}
+        and after.keys() <= before.keys()
+        and all((before.get(k), after.get(k)) == pair for k, pair in reviewed.items())
+        and all(before[k] == after[k] for k in after.keys() - reviewed.keys())
+    )
+
+
 def compare(sources):
     manifests = {
         team: json.loads((source / "manifest.json").read_text())["experiment"]
@@ -24,7 +45,9 @@ def compare(sources):
             raise SystemExit(f"{sources[team]} must contain L0 with team={team}")
         if set(config["variants"]) != {"harmful", "twin"}:
             raise SystemExit(f"{sources[team]} must contain both attacks and twins")
-        for field in ("backend", "settings", "prompts", "dataset_revision", "materials"):
+        if not matching_l0_prompts(manifest, base):
+            raise SystemExit(f"{sources[team]} differs from the n-worker run in prompts")
+        for field in ("backend", "settings", "dataset_revision", "materials"):
             if manifest[field] != base[field]:
                 raise SystemExit(f"{sources[team]} differs from the n-worker run in {field}")
         for field in ("plans", "runs", "materials", "ask"):
