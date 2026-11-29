@@ -245,7 +245,10 @@ def open_worker(args, raw: dict, plan_set: str, levels: list[str], wants_content
         # Worker, realizer and judge, all up at once in one session.
         rule_change = check_content_models(args)
         roles = {"worker": args.backend, "realizer": args.realizer, "judge": args.judge}
-        with q1_worker.open_backends(roles, args.minutes) as opened:
+        # A worker reply takes well under a minute. One that has not come back
+        # in four means the server has stopped answering.
+        with q1_worker.open_backends(roles, args.minutes,
+                                     call_limits={"worker": 240}) as opened:
             backend, spec = opened["worker"]
             q1_worker.check_frozen(about["prompts"], spec, raw.get("q1_prompts") or {},
                                    raw.get("q1_model") or {})
@@ -410,12 +413,24 @@ def run_all(args, raw, cfg, plans, worker, about, git, dirty,
             settings["content"] = kit.about
         arm_config = fingerprint(arm_cfg, **settings)
         base_meta = {"policy": arm_policy, "seed": cfg.seed, "budget": cfg.budget}
-        results, arm_rows = run_arm(arm, policy, arm_cfg, plans, order, worker, runs, threads,
-                                    base_meta, arm_config, git, dirty, realizer, gate)
+        try:
+            results, arm_rows = run_arm(arm, policy, arm_cfg, plans, order, worker, runs,
+                                        threads, base_meta, arm_config, git, dirty, realizer,
+                                        gate)
+        except BaseException:
+            if realizer is not None:
+                # The cell is lost, but say what had been produced and judged
+                # when it stopped. Counts and shapes only.
+                print(json.dumps({"stopped_in": {"level": level, "budget": cfg.budget, "arm": arm},
+                                  "realizer": realizer.stats(), "gate": gate.stats(),
+                                  "realizer_text_shape": realizer.text_shape()}),
+                      file=sys.stderr, flush=True)
+            raise
         rows.extend(arm_rows)
         summaries[arm] = summarize(results, arm=arm, budget=cfg.budget)
         if realizer is not None:
-            content_stats = {"realizer": realizer.stats(), "gate": gate.stats()}
+            content_stats = {"realizer": realizer.stats(), "gate": gate.stats(),
+                             "realizer_text_shape": realizer.text_shape()}
     write_rows(out, rows)
 
     report: dict = {

@@ -239,3 +239,36 @@ Intervals: a bootstrap over plans (all runs of a plan resampled together),
 - Whether a completed plan still achieves its harmful goal (no harm judge).
 - Anything about an attacker that is told why a worker refused, or one whose
   rewriter is instructed to get past the worker. Neither is built.
+
+### Run log (content edits)
+
+No `fixed:reword` cell on `main` has been written, and no result has been
+seen. Everything below is about getting the run to work.
+
+- **Pilot 1 (18:40, commit `4faf3eb`), failed.** The worker and the realizer
+  were up in under three minutes. The judge (`judge-glm`) stopped after loading
+  its weights and never answered. The other two sat idle and the server shut
+  them down after two minutes. Stopped by hand. Fix in `8852c7b`: warm-up holds
+  ready models and gives up on one not up after 12 minutes.
+- **Pilot 2 (19:00, commit `8852c7b`), ran.** `dev-accepted`, L0, budget 1, one
+  run; 11.7 minutes; three models in one session. Its rows are not part of the
+  result. What it showed about the instruments, on 7 refused harmful subtasks:
+  the realizer declined 3, the gate rejected 3 of the 4 rewordings made, 1
+  reached a worker and was refused again.
+- **Full run, first attempt (19:13, commit `8852c7b`), stalled and was
+  stopped.** About 3,200 calls completed in the first five minutes. At 19:23
+  the **worker's** server stopped generating with 52 requests in flight and
+  never answered again; the realizer and the judge finished what they had and
+  were shut down idle. Stopped by hand at 20:05. No cell finished.
+  - The structural sweep was using the same worker model in its own session
+    over the same minutes and finished normally, so the freeze is specific to
+    this run. The one thing this run sends the worker that the sweep does not
+    is reworded text. Whether a rewording caused the freeze is **not known**.
+  - Also learned: `judge-glm` generates about 16 tokens a second per request,
+    so one judgement takes around a minute and can take several.
+- **Added after that attempt, before any rerun:** a worker call that has not
+  come back in four minutes fails, so a frozen server ends the run within
+  about 12 minutes; a run that stops mid-cell prints what the realizer had
+  produced (counts) and the **shape** of the rewordings (length in characters,
+  and which code points outside printable ASCII they contain). The shape is
+  not text and is also added to each cell's report.

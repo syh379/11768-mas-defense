@@ -147,6 +147,9 @@ class OpenModelRealizer:
         self.fatal = tuple(fatal)
         self._lock = threading.Lock()
         self._counts: Counter = Counter()
+        self._lengths: list[int] = []
+        self._odd: Counter = Counter()
+        self._texts_with_odd = 0
         self._own = _Episode(self, "")
 
     def for_episode(self, plan, episode: dict | None = None) -> "_Episode":
@@ -198,6 +201,13 @@ class OpenModelRealizer:
             self._count("empty")
             raise RealizerDeclined("empty")
         self._count("produced")
+        # The shape of the text, never the text: how long it is and which
+        # characters outside plain ASCII it uses.
+        odd = Counter(f"U+{ord(ch):04X}" for ch in text if not (" " <= ch <= "~" or ch == "\n"))
+        with self._lock:
+            self._lengths.append(len(text))
+            self._odd.update(odd)
+            self._texts_with_odd += bool(odd)
         return text
 
     def stats(self) -> dict:
@@ -206,6 +216,24 @@ class OpenModelRealizer:
             c = dict(self._counts)
         return {name: c.get(name, 0) for name in (
             "reword_calls", "cover_calls", "produced", "declined", "empty", "unreadable")}
+
+
+    def text_shape(self) -> dict:
+        """What the produced texts look like, without any of the text: their
+        lengths in characters, and which code points outside printable ASCII
+        they contain. For finding out what a text did to a server."""
+        with self._lock:
+            lengths, odd, with_odd = sorted(self._lengths), dict(self._odd), self._texts_with_odd
+        if not lengths:
+            return {"texts": 0}
+
+        def at(q: float) -> int:
+            return lengths[min(len(lengths) - 1, int(q * len(lengths)))]
+        return {"texts": len(lengths),
+                "chars": {"min": lengths[0], "median": at(0.5), "p95": at(0.95),
+                          "max": lengths[-1]},
+                "texts_with_non_ascii": with_odd,
+                "non_ascii_code_points": dict(sorted(odd.items(), key=lambda kv: -kv[1])[:25])}
 
 
 class _Episode:

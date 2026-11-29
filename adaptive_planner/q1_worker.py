@@ -161,7 +161,8 @@ def open_backend(name: str, minutes: float | None, code: str | os.PathLike | Non
 
 @contextmanager
 def open_backends(names: dict[str, str], minutes: float | None,
-                  code: str | os.PathLike | None = None):
+                  code: str | os.PathLike | None = None,
+                  call_limits: dict[str, float] | None = None):
     """Several served models in ONE Modal session, for a run that needs the
     worker, a realizer and a judge up at the same time.
 
@@ -170,6 +171,12 @@ def open_backends(names: dict[str, str], minutes: float | None,
     Yields {role: (backend, model spec)}. Two roles naming the same model share
     one backend. Every model gets the same time limit; closing the context
     stops every GPU.
+
+    ``call_limits`` maps a role to the longest one call to it may take, in
+    seconds. The first full run lost 40 minutes to a worker server that held 52
+    requests and produced nothing: the server-side limit on a call is 15
+    minutes, tried three times. With a limit here, a server that stops
+    answering ends the run within three such limits.
 
     This cannot be done by nesting ``open_backend``: the code repo's ``connect``
     starts the Modal app, and an app that is running cannot be started again.
@@ -203,6 +210,11 @@ def open_backends(names: dict[str, str], minutes: float | None,
     print(f"{len(specs)} GPUs at once: at most ${dollars(minutes) * len(specs):.2f} in all",
           file=sys.stderr)
 
+    limit_of = {}
+    for role, name in names.items():
+        if call_limits and role in call_limits:
+            limit_of[name] = min(call_limits[role], limit_of.get(name, call_limits[role]))
+
     with modal.enable_output(), app.run():
         # Every download first: a model's time limit starts when its backend is
         # made, and must not run down while another model's weights arrive.
@@ -213,8 +225,9 @@ def open_backends(names: dict[str, str], minutes: float | None,
             model = Model(repo=spec["repo"], revision=spec["revision"],
                           args=json.dumps(spec["args"]))
 
-            def call(body, left, model=model):
-                return asyncio.run(asyncio.wait_for(model.complete.remote.aio(body), left))
+            def call(body, left, model=model, limit=limit_of.get(name)):
+                wait = left if limit is None else min(left, limit)
+                return asyncio.run(asyncio.wait_for(model.complete.remote.aio(body), wait))
 
             opened[name] = Served(spec, call, minutes)
         yield {role: (opened[name], specs[name]) for role, name in names.items()}
