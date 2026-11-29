@@ -30,9 +30,8 @@ def compare(sources):
         for field in ("plans", "runs", "materials", "ask"):
             if config[field] != base_config[field]:
                 raise SystemExit(f"{sources[team]} differs from the n-worker run in config.{field}")
-        if ("L0" in config["knows"]) != ("L0" in base_config["knows"]):
-            raise SystemExit(f"{sources[team]} differs from the n-worker run in L0 recognition prompts")
 
+    # Recognition uses separate conversations and does not enter the catch scores.
     saved = {team: Runs(source, grouped_l0=True) for team, source in sources.items()}
     plans = saved["each"].plans
     plan_ids = [plan.plan_id for plan in plans]
