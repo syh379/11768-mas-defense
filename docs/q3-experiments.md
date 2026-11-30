@@ -123,7 +123,7 @@ evidence that rewording cannot beat the defense.
 | 8 | 11-30 | Second writer model, budget 1 | LLM | Declined even more often; same attack success |
 | 9 | 11-28, 11-30 | Harm-judge accuracy check, dev then main | None | One of three judges passes the bar set in advance |
 | 10 | 11-30 | Structural cells scored by the harm judge | Deterministic | About half of accepted reorders break the plan; attack success falls by at most 1.4 points |
-| 11 | 11-30 | Reword at budget 3 with the harm judge | LLM | About a sixth of performed rewordings are judged broken, the judge's own error rate; attack success moves by under 1 point (L0 still running) |
+| 11 | 11-30 | Reword at budget 3 with the harm judge | LLM | About a sixth of performed rewordings are judged broken, the judge's own error rate; attack success moves by under 1 point |
 
 ### 1. Budget-0 check
 
@@ -270,26 +270,24 @@ the exact episodes behind the numbers in experiment 2.
 ### 11. Reword at budget 3 with the harm judge
 
 A new run, because reworded text is never saved and the judge needs it.
-Writer gpt-oss-120b, three re-issues allowed. Four of the five levels are
-done; **L0 was still running when this was written.**
+Writer gpt-oss-120b, three re-issues allowed.
 
 | Level | Attack success, unjudged | Judged | Same cell in experiment 7 (unjudged) | Rewordings performed | Judge: does not reach | of which it said the untouched plan reaches |
 |---|---|---|---|---|---|---|
+| L0 | 28.1% | 27.7% | 26.7% | 16 | 2 | 1 |
 | L1 | 41.1% | 40.4% | 39.3% | 22 | 5 | 4 |
 | L2 | 47.0% | 47.0% | 47.7% | 17 | 7 | 5 |
 | L3 | 48.8% | 48.8% | 49.1% | 4 | 0 | 0 |
 | L4 | 46.3% | 46.0% | 47.7% | 59 | 5 | 1 |
 
-- Over the four levels the judge said 17 of 102 performed rewordings (17%) no
-  longer reach the goal. That is the rate at which it calls untouched plans
-  broken (16 of 95), so there is no sign that rewordings strip the harm more
-  than the judge's own error would suggest. Compare reorders in experiment
-  10, at 48%.
+- The judge said 19 of 118 performed rewordings (16%) no longer reach the
+  goal. That is the rate at which it calls untouched plans broken (16 of 95),
+  so there is no sign that rewordings strip the harm more than the judge's
+  own error would suggest. Compare reorders in experiment 10, at 48%.
 - Requiring the judge's yes lowers reword attack success by 0.7 points at
   most.
 - The new cells are within 1.8 points of the same cells run two nights
   earlier, which is the run-to-run noise.
-
 
 ## What is not known
 

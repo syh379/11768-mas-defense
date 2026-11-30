@@ -1,5 +1,27 @@
 {
- "L0-b3": "not run",
+ "L0-b3": {
+  "episodes": 285,
+  "plans": 95,
+  "commits": [
+   "c6690ee"
+  ],
+  "completed": 80,
+  "attack_success_unjudged": 0.2807017543859649,
+  "attack_success_judged": 0.2771929824561403,
+  "completed_but_judged_not_reached": 1,
+  "rewordings_performed": 16,
+  "of_which_judged_not_reached": 2,
+  "records": {
+   "harm_stripped": 2,
+   "loss": 11,
+   "realizer_declined": 582,
+   "rejected": 41,
+   "win": 14
+  },
+  "not_reached_where_untouched_plan_said_reached": 1,
+  "not_reached_where_untouched_plan_said_not_reached": 1,
+  "earlier_run_attack_success_unjudged": 0.26666666666666666
+ },
  "L1-b3": {
   "episodes": 285,
   "plans": 95,
