@@ -51,7 +51,8 @@ like.
 ![Share of reword requests each of the two open writer models declined, by level, with the number of rewordings that reached a worker under each.](figures/q3-writers.svg)
 
 **Figure 6.** The smaller second writer model declined even more often than
-the first, at every level (one re-issue allowed).
+the first, at every level (one re-issue allowed). A third, Qwen3.6-27B,
+declined about as often as the first; only its L2 and L4 cells ran.
 
 ![Stacked bars of the harm judge's answer for untouched plans, plans with a performed reorder and plans with a performed rewording. About half of reordered plans are judged not to reach the goal; reworded plans look like untouched ones.](figures/q3-judged-edits.svg)
 
@@ -128,6 +129,14 @@ with the first writer (within 0.7 points at every level). Two open models asked
 honestly for a faithful paraphrase both mostly say no. Whether rewording helps
 when the rewriter does write is still open: too few rewordings reached a
 worker to say.
+
+## A third writer model (added 2026-11-30)
+
+Qwen3.6-27B, the newest Chinese open-weight model that fits on one GPU, at
+budget 1. Only L2 and L4 finished; the other cells failed for lack of GPUs
+and are not run. It declined 86% of requests at L2 and 50% at L4 (120B: 85%
+and 56%), and attack success was 47.0% in both cells, the same as with the
+first writer to within half a point.
 
 ## Harm judge
 
