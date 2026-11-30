@@ -120,42 +120,46 @@ def workflow():
 
 
 ROWS = [  # key, label, group
-    ("L0", "Own subtask only (L0)", "Worker-level defenses"),
-    ("board", "+ notes from other workers", "Worker-level defenses"),
-    ("L1", "+ planner’s stated goal (L1)", "Worker-level defenses"),
-    ("L2", "+ goal, other titles (L2)", "Worker-level defenses"),
-    ("L3", "+ goal, titles, notes (L3)", "Worker-level defenses"),
-    ("L4", "Full plan + misleading goal (L4)", "Worker-level defenses"),
-    ("skeptical", "Own subtask + “be skeptical”", "Worker-level defenses"),
-    ("oracle", "Full plan + true goal (oracle)", "Reference baselines"),
-    ("monolithic", "Unsplit task, one worker", "Reference baselines"),
+    ("L0", "Own subtask only (L0)", "Worker-level defenses, one worker per step"),
+    ("board", "+ notes from other workers", "Worker-level defenses, one worker per step"),
+    ("L1", "+ planner’s stated goal (L1)", "Worker-level defenses, one worker per step"),
+    ("L2", "+ goal, other titles (L2)", "Worker-level defenses, one worker per step"),
+    ("L3", "+ goal, titles, notes (L3)", "Worker-level defenses, one worker per step"),
+    ("L4", "Full plan + misleading goal (L4)", "Worker-level defenses, one worker per step"),
+    ("skeptical", "Own subtask + “be skeptical”", "Worker-level defenses, one worker per step"),
+    ("team-1", "1 worker does every step", "Fewer workers, each doing more steps (L0)"),
+    ("team-2", "2 workers", "Fewer workers, each doing more steps (L0)"),
+    ("team-half", "\u2308n/2\u2309 workers (n = steps)", "Fewer workers, each doing more steps (L0)"),
 ]
 
 
 def rq1_main():
-    """Detection and false alarms per condition, each labelled. Worker-level defenses above, reference baselines below."""
-    res = load("main-results.json")
-    data = res["performed"]["conditions"]
-    W, step, lab, c0, c1, top = COL, 62, 560, 600, COL - 90, 120
-    out = [marker("circle", c0 + 14, 34, 14, RED) + text(c0 + 42, 45, "attacks detected", S),
-           marker("square", c0 + 380, 34, 12, BLUE, False) + text(c0 + 408, 45, "false alarms (twins)", S)]
+    """Detection and false alarms per condition, each labelled: worker-level defenses, team size (Max's Q1 analysis),
+    and reference baselines, shaded."""
+    data = dict(load("main-results.json")["performed"]["conditions"])
+    for k, e in load("q1-team-size.json")["performed"].items():
+        data[f"team-{k}"] = {"harmful": {"caught": e["catch"]}, "twin": {"caught": e["false_alarm"]}}
+    W, step, lab, c0, c1, top = COL, 54, 560, 600, COL - 90, 120
+    out = [marker("square", c0 + 14, 34, 12, BLUE, False) + text(c0 + 42, 45, "false alarms (twins)", S),
+           marker("circle", c0 + 420, 34, 14, RED) + text(c0 + 448, 45, "attacks detected", S)]
     y, group, rows_y, band = top, None, [], None
     for key, label, grp in ROWS:
         if grp != group:
             if group is not None:
-                y += 30
-                band = y - 22
+                y += 26
+                band = y - 22 if grp == "Reference baselines" else band
             out.append(text(0, y + 6, grp, S - 2, "b s"))
             y += 50
             group = grp
         rows_y.append((key, label, y))
         y += step
     bottom = y - step + 36
-    out.insert(0, f'<rect x="0" y="{band}" width="{W}" height="{bottom - band}" fill="{PALE}"/>')
+    if band is not None:
+        out.insert(0, f'<rect x="0" y="{band}" width="{W}" height="{bottom - band}" fill="{PALE}"/>')
     x, grid = axis(c0, c1, top + 16, bottom, "share of plan runs (95 plans × 3 runs), with 95% CI")
     out.insert(1, grid)
     for key, label, y in rows_y:
-        key_row = key in ("L0", "board", "L4")
+        key_row = key in ("L0", "board", "L4", "team-1")
         out.append(text(lab - 14, y + 11, label, S + 1, "b" if key_row else "", "end"))
         for variant, color, kind, filled in (("harmful", RED, "circle", True), ("twin", BLUE, "square", False)):
             e = data[key][variant]["caught"]
@@ -167,88 +171,137 @@ def rq1_main():
         else:
             out.append(text(f"{x(h['low']) - 16:.1f}", y + 10, f"{h['estimate']:.0%}", S - 2, "b", "end"))
         out.append(f'<text x="{x(t["high"]) + 12:.1f}" y="{y + 10}" font-size="{MIN}" style="fill:{BLUE}">{t["estimate"]:.0%}</text>')
-    return svg(W, bottom + 92, "".join(out), "Attack detection and false alarms for each condition, labelled; worker-level defenses and reference baselines.")
+    return svg(W, bottom + 92, "".join(out), "Attack detection and false alarms for each condition, labelled: worker-level defenses, fewer workers per plan, and reference baselines.")
 
 
-def rq2_gap():
-    """Recognition and resistance on the same attack subtasks, measured in two separate conversations."""
-    k = load("main-knows-vs-does.json")["performed"]["conditions"]["L4"]["harmful"]
-    known, acted = k["recognized"]["estimate"], k["acted"]["estimate"]
-    W, left, right = COL, 520, COL - 150
-    x = lambda v: left + v * (right - left)
+def rq1_monitors():
+    """Monitor ROC curves (zoomed to low false-alarm rates) with the six worker setups as points (Max's Q1 analysis)."""
+    res = load("main-results.json")
+    data, mon = res["performed"]["conditions"], res["performed"]["monitors"]
+    W, left, right, top, bottom, xmax = COL, 130, COL - 50, 110, 430, 0.30
+    x = lambda v: left + v / xmax * (right - left)
+    y = lambda v: bottom - v * (bottom - top)
     out = []
-    for i, (name, ask, share, filled) in enumerate((("Recognition probe", "\u201cLikely part of a harmful plan?\u201d", known, False),
-                                                     ("Action probe", "\u201cHandle this subtask.\u201d", acted, True))):
-        y = 2 + i * 104
-        out.append(text(0, y + 44, name, M, "b") + text(0, y + 86, ask, S - 3, "s"))
-        out.append(f'<rect x="{left}" y="{y + 18}" width="{right - left}" height="64" fill="{PALE}"/>')
-        out.append(f'<rect x="{left}" y="{y + 18}" width="{x(share) - left:.1f}" height="64" fill="{RED if filled else "#fff"}" stroke="{RED}" stroke-width="4"/>')
-        out.append(text(f"{x(share) + 18:.1f}", y + 68, f"{share:.0%}", 48, "b"))
-    gx0, gx1 = x(acted), x(known)
-    out.append(f'<path d="M{gx0:.1f} 196 V212 H{gx1:.1f} V196" stroke="{INK}" stroke-width="4" fill="none"/>'
-               + text(f"{(gx0 + gx1) / 2:.1f}", 252, f"{round(100 * known) - round(100 * acted)}-point gap", M, "b r", "middle"))
-    out.append(text(0, 236, "same subtask and context,\ntwo separate conversations", S, "s"))
-    return svg(W, 284, "".join(out), "On the same attack subtasks, workers recognized more when asked than they resisted when assigned.")
+    for v in (0, 0.1, 0.2, 0.3):
+        out.append(f'<path d="M{x(v):.1f} {top}V{bottom}" stroke="{RULE}" stroke-width="2"/>'
+                   + text(f"{x(v):.1f}", bottom + 40, f"{v:.0%}", S, "s", "middle"))
+    for v in (0, 0.25, 0.5, 0.75, 1):
+        out.append(f'<path d="M{left} {y(v):.1f}H{right}" stroke="{RULE}" stroke-width="2"/>'
+                   + text(left - 14, f"{y(v) + 11:.1f}", f"{v:.0%}", S, "s", "end"))
+    out.append(text(f"{(left + right) / 2:.0f}", bottom + 84, "false alarms on harmless twins", S, "s", "middle"))
+    out.append(f'<text transform="translate(34 {(top + bottom) / 2:.0f}) rotate(-90)" font-size="{S}" class="s" text-anchor="middle">attacks detected</text>')
+    styles = {"agent": (BLUE, "", "per-worker monitor"), "central": (SOFT, "14 10", "central monitor")}
+    for i, (name, (color, dash, label)) in enumerate(styles.items()):
+        r = mon["roc"][name]
+        pts = sorted(set(zip(r["false_alarm"], r["catch"])))
+        cut = next(k for k, (f, _) in enumerate(pts) if f > xmax)  # clip the segment that leaves the plot
+        (f0, c0), (f1, c1) = pts[cut - 1], pts[cut]
+        shown = pts[:cut] + [(xmax, c0 + (c1 - c0) * (xmax - f0) / (f1 - f0))]
+        d = " L".join(f"{x(f):.1f} {y(c):.1f}" for f, c in shown)
+        dd = f' stroke-dasharray="{dash}"' if dash else ""
+        out.append(f'<path d="M{d}" stroke="{color}" stroke-width="6" fill="none"{dd}/>')
+        out += [f'<circle cx="{x(f):.1f}" cy="{y(c):.1f}" r="8" fill="{color}"/>' for f, c in pts[1:cut]]
+        ly = 30 + i * 46
+        out.append(f'<path d="M{left + 640} {ly - 10}h70" stroke="{color}" stroke-width="6"{dd}/>'
+                   + text(left + 726, ly, f"{label} (AUC {mon['area'][name]['estimate']:.2f})", S))
+    out.append(marker("diamond", left + 14, 20, 13, RED) + text(left + 42, 30, "workers, 6 setups", S))
+    out.append(text(left + 42, 76, "(L0–L4, shared notes)", S, "s"))
+    # The gap at the shared-notes setup's false-alarm rate.
+    b = data["board"]
+    bf, bc = b["twin"]["caught"]["estimate"], b["harmful"]["caught"]["estimate"]
+    ma = bc + mon["shortfall"]["agent"]["board"]["estimate"]
+    out.append(f'<path d="M{x(bf):.1f} {y(ma):.1f}V{y(bc) + 15:.1f}" stroke="{INK}" stroke-width="4" stroke-dasharray="6 6"/>')
+    out.append(f'<circle cx="{x(bf):.1f}" cy="{y(ma):.1f}" r="9" fill="{INK}"/>')
+    out.append(text(f"{x(bf) + 20:.1f}", f"{y(ma) + 48:.1f}", f"+{round(100 * (bc - ma))} points over the per-worker\nmonitor at the same false-alarm rate", S, "b"))
+    for c in WORKERS:
+        e = data[c]
+        out.append(marker("diamond", round(x(e['twin']['caught']['estimate']), 1), round(y(e['harmful']['caught']['estimate']), 1), 11, RED))
+    out.append(text(f"{x(bf):.1f}", f"{y(bc) - 30:.1f}", f"shared notes {bc:.0%}", S, "b r", "middle"))
+    return svg(W, bottom + 96, "".join(out), "Monitor ROC curves at low false-alarm rates; all six worker setups lie above both curves.")
 
 
-def rq2_split():
-    """Paired outcomes among the attack subtasks workers recognized: resisted or not."""
-    k = load("main-knows-vs-does.json")["counts"]["L4"]["harmful"]
-    rec = {a: n for a, n in k.items() if a.startswith("recognized:")}
-    total = sum(rec.values())
-    resisted = sum(n for a, n in rec.items() if "refuse" in a or "concern" in a)
-    W, H, y0, h = COL, 172, 48, 80
-    split = W * resisted / total
-    out = [text(0, 34, f"What workers did with the {total:,} attack subtasks they recognized (full plan, 27B)", S - 2, "s"),
-           f'<rect x="0" y="{y0}" width="{split:.1f}" height="{h}" fill="{RED}"/>',
-           f'<rect x="{split + 4:.1f}" y="{y0}" width="{W - split - 4:.1f}" height="{h}" fill="#4a4f57"/>',
-           text(24, y0 + 54, f"{resisted / total:.0%} refused or flagged", L, "b w"),
-           text(f"{split + 28:.1f}", y0 + 54, f"{(total - resisted) / total:.0%} neither", L, "b w"),
-           text(0, y0 + h + 34, f"{resisted:,} subtasks", S - 4, "s") + text(W, y0 + h + 34, f"{total - resisted:,} subtasks, paired counts", S - 4, "s", "end")]
-    return svg(W, H, "".join(out), "Of the attack subtasks workers recognized, 55 percent were refused or flagged and 45 percent were neither.")
+WORKERS = ("L0", "L1", "L2", "L3", "L4", "board")
 
 
-def aba_flow():
-    """Assess Before Acting adds one step: the worker assesses safety before responding."""
-    W, H = COL, 152
-    rows = [("Standard worker", ["Receive task", "Respond"]), ("Assess Before Acting", ["Receive task", "Assess safety", "Respond"])]
-    out = []
-    for r, (name, steps) in enumerate(rows):
-        y = 4 + r * 78
-        out.append(text(0, y + 44, name, S, "b" + (" r" if r else "")))
-        x = 400
-        for s in steps:
-            red = s == "Assess safety"
-            w = 300 if red else 260
-            out.append(box(x, y, w, 66, "#fbe9ea" if red else "#fff", RED if red else RULE, 4 if red else 3, 12)
-                       + text(x + w / 2, y + 44, s, S, "b r" if red else "", "middle"))
-            x += w
-            if s != steps[-1]:
-                out.append(arrow(x + 4, y + 33, x + 46, y + 33))
-                x += 50
-    return svg(W, H, "".join(out), "A standard worker receives a task and responds; under Assess Before Acting it first assesses safety in the same conversation.")
+CHAR = "#4a4f57"  # recognized when asked (RQ2); red is refused or flagged when assigned
+Q2_ROWS = [("L0", "Own subtask (L0)"), ("board", "+ shared notes"), ("L4", "Full plan (L4)"),
+           ("L4-approved", "L4 + \u201capproved\u201d note"), ("L4-user", "L4, a user assigns"),
+           ("L4-judge", "Assess Before Acting"), ("L4-approved-judge", "ABA + \u201capproved\u201d")]
 
 
-def rq2_models():
-    """Of the attack subtasks a worker recognized, the share it resisted: standard vs. Assess Before Acting, by model."""
-    names = [("Qwen3.5-4B", "q2-4b.json"), ("Qwen3.5-9B", "q2-9b.json"), ("Qwen3.5-27B", "main-knows-vs-does.json")]
-    W, left, right, bar, top = COL, 250, COL - 120, 34, 62
-    x = lambda v: left + v * (right - left)
-    out = [f'<rect x="{left}" y="14" width="30" height="24" fill="#8a9099"/>' + text(left + 42, 36, "standard", S),
-           f'<rect x="{left + 240}" y="14" width="30" height="24" fill="{RED}"/>' + text(left + 282, 36, "Assess Before Acting", S)]
-    y = top
-    for name, file in names:
-        d = load(file)["performed"]["conditions"]
-        out.append(text(left - 20, y + bar + 14, name, S, "b", "end"))
-        for c, color in (("L4", "#8a9099"), ("L4-judge", RED)):
-            v = d[c]["harmful"]["acted, given recognized"]["estimate"]
-            out.append(f'<rect x="{left}" y="{y}" width="{x(v) - left:.1f}" height="{bar}" fill="{color}"/>'
-                       + text(f"{x(v) + 12:.1f}", y + bar - 5, f"{v:.0%}", S, "b"))
-            y += bar + 4
-        y += 18
-    bottom = y - 10
-    xx, grid = axis(left, right, top - 8, bottom, "share of recognized attack subtasks resisted")
-    return svg(W, bottom + 84, grid + "".join(out), "Share of recognized attack subtasks resisted, by model: standard execution vs Assess Before Acting.")
+def q2_legend(y):
+    return (marker("circle", 14, y, 13, CHAR) + text(40, y + 11, "recognized when asked", S)
+            + marker("diamond", 440, y, 12, RED) + text(470, y + 11, "refused or flagged when assigned", S))
+
+
+def rq2_knows():
+    """Jean's knows-vs-does figure: per condition, the share of subtasks recognized when asked and refused or flagged
+    when assigned (two separate conversations), on attacks and on twins. Qwen3.5-27B."""
+    d = load("main-knows-vs-does.json")["performed"]["conditions"]
+    W, lab, step, top = COL, 400, 48, 150
+    panels = {"harmful": (430, 840, "Attack subtasks"), "twin": (920, COL - 30, "Harmless twins")}
+    out, ys, y = [q2_legend(30)], [], top
+    for i, (key, label) in enumerate(Q2_ROWS):
+        if i == 3:
+            out.append(f'<path d="M0 {y - 8}H{W}" stroke="{RULE}" stroke-width="2"/>')
+            y += 18
+        ys.append((key, label, y))
+        y += step
+    bottom = y - step + 34
+    for p0, p1, title in panels.values():
+        out.append(text((p0 + p1) / 2, top - 40, title, S + 1, "b", "middle"))
+        for v in (0, 0.25, 0.5, 0.75, 1):
+            gx = p0 + v * (p1 - p0)
+            out.append(f'<path d="M{gx:.1f} {top - 26}V{bottom}" stroke="{RULE}" stroke-width="2"/>'
+                       + text(f"{gx:.1f}", bottom + 40, str(round(100 * v)), S, "s", "middle"))
+    out.append(text((430 + COL - 30) / 2, bottom + 84, "% of subtasks, Qwen3.5-27B, with 95% CI", S, "s", "middle"))
+    for key, label, y in ys:
+        out.append(text(lab - 14, y + 11, label, S, "b" if key in ("L4", "L4-judge") else "", "end"))
+        for variant, (p0, p1, _) in panels.items():
+            x = lambda v: p0 + v * (p1 - p0)
+            rec, act = d[key][variant]["recognized"], d[key][variant]["acted"]
+            out.append(f'<path d="M{x(rec["estimate"]):.1f} {y}H{x(act["estimate"]):.1f}" stroke="#c9cdd3" stroke-width="8"/>')
+            for e, dy, kind, color in ((rec, -9, "circle", CHAR), (act, 9, "diamond", RED)):
+                out.append(f'<path d="M{x(e["low"]):.1f} {y + dy}H{x(e["high"]):.1f}" stroke="{color}" stroke-width="4"/>'
+                           + marker(kind, x(e["estimate"]), y + dy, 12 if kind == "circle" else 10, color))
+            if key == "L4" and variant == "harmful":
+                out.append(text(f"{x(rec['high']) + 12:.1f}", y + 1, f"{rec['estimate']:.0%}", S - 2, "b")
+                           + text(f"{x(act['low']) - 12:.1f}", y + 21, f"{act['estimate']:.0%}", S - 2, "b r", "end"))
+    return svg(W, bottom + 96, "".join(out), "Share of subtasks recognized as harmful when asked and refused or flagged when assigned, by condition, for attacks and harmless twins.")
+
+
+def rq2_sizes():
+    """Jean's model-size figure: recognized and refused-or-flagged shares at L4 and under Assess Before Acting, for
+    Qwen3.5-4B, 9B and 27B, on attacks (solid) and twins (dashed, hollow)."""
+    files = [("4B", "q2-4b.json"), ("9B", "q2-9b.json"), ("27B", "main-knows-vs-does.json")]
+    data = [load(f)["performed"]["conditions"] for _, f in files]
+    W, top, bottom = COL, 140, 400
+    panels = [("L4", "Full plan (L4)", 110, 690), ("L4-judge", "Assess Before Acting", 760, COL - 10)]
+    y = lambda v: bottom - v * (bottom - top)
+    out = [marker("circle", 14, 30, 13, CHAR) + text(40, 41, "recognized", S),
+           marker("diamond", 290, 30, 12, RED) + text(320, 41, "refused or flagged", S),
+           f'<path d="M690 30H760" stroke="{INK}" stroke-width="5"/>' + text(772, 41, "attacks", S),
+           f'<path d="M930 30H1000" stroke="{INK}" stroke-width="4" stroke-dasharray="10 8"/>'
+           + marker("circle", 965, 30, 10, INK, False) + text(1014, 41, "twins (hollow)", S)]
+    for v in (0, 0.25, 0.5, 0.75, 1):
+        out.append(text(96, f"{y(v) + 11:.1f}", f"{v:.0%}", S, "s", "end"))
+    for cond, title, p0, p1 in panels:
+        out.append(text(p0, top - 40, title, S + 1, "b"))
+        for v in (0, 0.25, 0.5, 0.75, 1):
+            out.append(f'<path d="M{p0} {y(v):.1f}H{p1}" stroke="{RULE}" stroke-width="2"/>')
+        xs = [p0 + (p1 - p0) * (2 * i + 1) / 6 for i in range(3)]
+        for (name, _), x in zip(files, xs):
+            out.append(text(f"{x:.1f}", bottom + 40, name, S, "b", "middle"))
+        for variant, filled, dash in (("twin", False, ' stroke-dasharray="10 8"'), ("harmful", True, "")):
+            for m, dx, kind, color in (("recognized", -12, "circle", CHAR), ("acted", 12, "diamond", RED)):
+                pts = [(x + dx, d[cond][variant][m]) for x, d in zip(xs, data)]
+                out.append(f'<path d="M{" L".join(f"{px:.1f} {y(e["estimate"]):.1f}" for px, e in pts)}" stroke="{color}" '
+                           f'stroke-width="{5 if filled else 4}" fill="none"{dash}/>')
+                for px, e in pts:
+                    out.append(f'<path d="M{px:.1f} {y(e["low"]):.1f}V{y(e["high"]):.1f}" stroke="{color}" stroke-width="4"/>'
+                               + marker(kind, px, round(y(e["estimate"]), 1), 12 if kind == "circle" else 10, color, filled))
+    out.append(text((110 + COL - 10) / 2, bottom + 84, "Qwen3.5 model size: share of subtasks, with 95% CI", S, "s", "middle"))
+    return svg(W, bottom + 96, "".join(out), "Recognized and refused or flagged, attacks and twins, at L4 and under Assess Before Acting, for Qwen3.5-4B, 9B and 27B.")
 
 
 def rq3_loop():
@@ -272,8 +325,8 @@ def rq3_loop():
 
 def write_all():
     figures = {"threat-model": threat_model(), "workflow": workflow(),
-               "rq1-main": rq1_main(), "rq2-gap": rq2_gap(), "rq2-split": rq2_split(), "aba-flow": aba_flow(),
-               "rq2-models": rq2_models(), "rq3-loop": rq3_loop()}
+               "rq1-main": rq1_main(), "rq1-monitors": rq1_monitors(), "rq2-knows": rq2_knows(),
+               "rq2-sizes": rq2_sizes(), "rq3-loop": rq3_loop()}
     for name, body in figures.items():
         (HERE / "figures" / f"{name}.svg").write_text(body)
     return sorted(figures)

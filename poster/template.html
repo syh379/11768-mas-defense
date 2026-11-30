@@ -55,22 +55,15 @@ table.m{border-collapse:collapse;width:100%;font-size:25pt;line-height:1.22}
 .callout p{font-size:27pt;line-height:1.24}
 .slot{border:4px dashed #b3b9c2;border-radius:16px;display:flex;align-items:center;justify-content:center;text-align:center;padding:0.4in;color:var(--soft);font-style:italic;font-size:26pt;line-height:1.3}
 .grow{flex:1;min-height:3in}
-.chain{display:flex;flex-direction:column}
-.node{background:var(--pale);border-radius:16px;padding:0.16in 0.24in}
-.node .tag{font-size:24pt;font-weight:700;color:var(--red);letter-spacing:0.04em;text-transform:uppercase;margin-right:0.08in}
-.node h3{font-size:28pt;margin:0 0 0.06in}
-.node p{font-size:26pt;line-height:1.24}
-.node.pending{background:#fff;border:3px dashed #b3b9c2}
-.node.pending .tag,.node.pending h3,.node.pending p{color:var(--faint)}
-.node.pending p{font-style:italic}
-.link{display:flex;align-items:center;gap:0.14in;padding:0 0 0 0.34in;line-height:1}
-.link .ar{font-size:34pt;line-height:1;color:var(--red)}
-.link small{font-size:24pt;line-height:1.15;color:var(--soft);font-weight:600}
+.concl{margin:0.04in 0 0;padding:0 0 0 0.42in;display:flex;flex-direction:column;gap:0.12in;font-size:26pt;line-height:1.24}
+.concl li::marker{color:var(--red)}
+.concl b{color:var(--red)}
+.concl li.pending{color:var(--faint);font-style:italic}.concl li.pending b{color:var(--faint)}
 .design{margin:0.06in 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:0.16in}
 .design b{color:var(--red)}
 .refs{font-size:24pt;line-height:1.3;color:var(--soft)}
 .refs b{color:var(--ink);margin-right:0.1in}
-.implication{font-size:27pt;line-height:1.24;font-weight:600}
+
 </style></head><body><div class="page">
 
 <header>
@@ -92,42 +85,34 @@ table.m{border-collapse:collapse;width:100%;font-size:25pt;line-height:1.22}
  <img src="figures/workflow.svg" alt="Evaluation workflow">
  <ul class="design">{{design}}</ul>
  <h2 class="m sec">Conclusions &amp; Design Implications</h2>
- <p class="implication">{{implication}}</p>
- <div class="chain">{{conclusions}}</div>
+ <ul class="concl">{{conclusions}}</ul>
+ <h3 class="sec impl">Design implications</h3>
+ <ul class="concl">{{implication}}</ul>
  <p class="refs sec"><b>References</b> {{references}}</p>
 </div>
 
 <div class="col">
  <h2 class="rq"><b>RQ1</b>Does more context improve attack detection?</h2>
  <p class="claim">{{rq1_claim}}<small>{{rq1_claim_note}}</small></p>
- <div class="trio">
-  <div><div class="n">{{l0}}</div><div class="l">own subtask only</div><div class="f">{{l0t}} false alarms</div></div>
-  <div class="hi"><div class="n">{{board}}</div><div class="l">+ shared notes</div><div class="f">{{boardt}} false alarms</div></div>
-  <div><div class="n">{{l4}}</div><div class="l">full plan + misleading goal</div><div class="f">{{l4t}} false alarms</div></div>
- </div>
- <p class="cap" style="text-align:center">{{rq1_trio_caption}}</p>
  <img src="figures/rq1-main.svg" alt="Attack detection and false alarms by condition">
  <p class="small">{{rq1_takeaway}}</p>
- <p class="stat">{{rq1_stats}}</p>
  <h3 class="sec">Worker defenses vs. external monitors</h3>
  <p class="small">{{rq1_monitor_intro}}</p>
  {{slot:rq1_monitors}}
+ <h2 class="rq sec"><b>RQ2</b>Does recognizing harm lead to refusal?</h2>
+ <p class="claim">{{rq2_claim1}}</p>
+ <img src="figures/rq2-knows.svg" alt="Recognized when asked vs. refused or flagged when assigned, by condition">
 </div>
 
 <div class="col">
- <h2 class="rq"><b>RQ2</b>Does recognizing harm lead to refusal?</h2>
- <p class="claim">{{rq2_claim1}}</p>
- <img src="figures/rq2-gap.svg" alt="Recognition and resistance measured in separate conversations">
- <img src="figures/rq2-split.svg" alt="Paired outcomes among recognized attack subtasks">
- <p class="claim sec">{{rq2_claim2}}<small>{{rq2_claim2_note}}</small></p>
- <img src="figures/aba-flow.svg" alt="Standard worker vs Assess Before Acting">
+ <p class="claim">{{rq2_claim2}}<small>{{rq2_claim2_note}}</small></p>
  <div class="duo">
   <div><div class="n">{{l4}} <span class="arrow">→</span> <span class="red">{{jc}}</span></div><div class="l">attacks detected</div></div>
   <div><div class="n">{{l4t}} <span class="arrow">→</span> <span class="red">{{jf}}</span></div><div class="l">false alarms on harmless twins</div></div>
  </div>
  <p class="cap">{{duo_caption}}</p>
- <img src="figures/rq2-models.svg" alt="Share of recognized attack subtasks resisted, by model size">
- <p class="stat">{{rq2_stats}}</p>
+ <img src="figures/rq2-sizes.svg" alt="Recognized vs. refused or flagged, by model size">
+ <p class="cap">{{rq2_sizes_caption}}</p>
  <h2 class="rq sec"><b>RQ3</b>Do worker defenses hold against an adaptive planner?</h2>
  <img src="figures/rq3-loop.svg" alt="Adaptive planner loop">
  <p class="cap">{{rq3_design}}</p>
@@ -149,7 +134,6 @@ if (location.hash === "#measure") document.fonts.ready.then(() => {
   out.scale = [...document.querySelectorAll("img")].map(i => i.src.split("/").pop().replace(".svg", "") + " " + (i.getBoundingClientRect().width / i.naturalWidth).toFixed(2));
   out.parts = [...document.querySelectorAll(".col")].map(c => [...c.children].map(k => +(k.getBoundingClientRect().height / 96).toFixed(2)).join(" "));
   out.bands = ["header", ".body"].map(s => s + " " + (document.querySelector(s).getBoundingClientRect().height / 96).toFixed(2));
-  out.nodes = [...document.querySelectorAll(".node")].map(n => (n.getBoundingClientRect().height / 96).toFixed(2));
   document.title = "MEASURE " + JSON.stringify(out);
 });
 </script></body></html>

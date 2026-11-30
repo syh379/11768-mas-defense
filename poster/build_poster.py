@@ -17,8 +17,9 @@ from pathlib import Path
 HERE = Path(__file__).parent
 content = json.loads((HERE / "content.json").read_text())
 load = lambda name: json.loads((HERE / "inputs" / name).read_text())
-res, kvd = load("main-results.json"), load("main-knows-vs-does.json")
+res, kvd, team = load("main-results.json"), load("main-knows-vs-does.json"), load("q1-team-size.json")
 cond = res["performed"]["conditions"]
+WORKER_SETUPS = ("L0", "L1", "L2", "L3", "L4", "board")
 
 
 def pct(v):
@@ -78,7 +79,23 @@ def values():
          "silent_share": pct(unresisted / sum(recognized.values())),
          "user_acted": pct(kvd["performed"]["conditions"]["L4-user"]["harmful"]["acted"]["estimate"]),
          "jc": pct(jc), "jf": pct(jf)}
-    assert res["plans"] == 95 and h1["supported"] and h2["supported"]
+    # Workers vs. monitors at each worker setup's own false-alarm rate (Max's Q1 analysis). shortfall = monitor - worker.
+    mon = res["performed"]["monitors"]
+    gains = [-mon["shortfall"][m][c]["estimate"] for m in ("agent", "central") for c in WORKER_SETUPS]
+    bg = {m: mon["shortfall"][m]["board"] for m in ("agent", "central")}
+    v |= {"auc_agent": f"{mon['area']['agent']['estimate']:.2f}", "auc_central": f"{mon['area']['central']['estimate']:.2f}",
+          "gain_min": str(round(100 * min(gains))), "gain_max": str(round(100 * max(gains))),
+          "mon_agent": pct(caught("board") + bg["agent"]["estimate"]), "mon_central": pct(caught("board") + bg["central"]["estimate"]),
+          "gain_agent": f"+{round(-100 * bg['agent']['estimate'])} [{round(-100 * bg['agent']['high'])}, {round(-100 * bg['agent']['low'])}]",
+          "gain_central": f"+{round(-100 * bg['central']['estimate'])} [{round(-100 * bg['central']['high'])}, {round(-100 * bg['central']['low'])}]"}
+    # Team size: L0 workers, one worker for the whole plan up to one per step (Max's Q1 analysis).
+    t = team["performed"]
+    assert team["plans"] == res["plans"] and pct(t["each"]["catch"]["estimate"]) == v["l0"]
+    net = t["1"]["net_change_vs_each"]
+    v |= {"t1": pct(t["1"]["catch"]["estimate"]), "t1f": pct(t["1"]["false_alarm"]["estimate"]),
+          "tn": pct(t["each"]["catch"]["estimate"]), "tnf": pct(t["each"]["false_alarm"]["estimate"]),
+          "t1_net": f"+{round(100 * net['estimate'])} points [{round(100 * net['low'])}, {round(100 * net['high'])}]"}
+    assert res["plans"] == 95 and h1["supported"] and h2["supported"] and min(gains) > 0
     return v
 
 
@@ -101,15 +118,13 @@ def build():
     parts = {
         "title": c["title"], "subtitle": c["subtitle"], "authors": c["authors"],
         "design": "".join(f'<li><b>{d["lead"]}</b> {d["text"]}</li>' for d in c["design"]),
-        "conclusions": "".join(
-            (f'<div class="link"><span class="ar">\u2193</span><small>{c["links"][i - 1]}</small></div>' if i else "")
-            + f'<div class="node {x["status"]}"><h3><span class="tag">{x["tag"]}</span> {x["title"]}</h3><p>{x["text"]}</p></div>'
-            for i, x in enumerate(c["conclusions"])),
+        "conclusions": "".join(f'<li class="{x["status"]}"><b>{x["lead"]}</b> {x["text"]}</li>' for x in c["conclusions"]),
+        "implication": "".join(f"<li>{x}</li>" for x in c["implication"]),
         "references": " ".join(c["references"]),
     }
     for key in ("motivation", "prior_work", "gap", "rq1_claim", "rq1_claim_note",
-                "rq1_trio_caption", "rq1_takeaway", "rq1_stats", "rq1_monitor_intro", "rq2_claim1", "rq2_claim2",
-                "rq2_claim2_note", "duo_caption", "rq2_stats", "rq3_design", "implication"):
+                "rq1_takeaway", "rq1_monitor_intro", "rq2_claim1", "rq2_claim2",
+                "rq2_claim2_note", "duo_caption", "rq2_sizes_caption", "rq3_design"):
         parts[key] = c[key]
     page = (HERE / "template.html").read_text()
     page = re.sub(r"\{\{slot:(\w+)\}\}", lambda m: slot(c["slots"][m[1]]), page)

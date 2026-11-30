@@ -27,20 +27,18 @@
  "rq1_claim": "Seeing more of the plan doesn’t necessarily improve detection",
  "rq1_claim_note": "Observed when the planner supplies a misleading goal (not a formal test). Sharing notes helps a little.",
  "rq1_trio_caption": "Attack plans detected by Qwen3.5-27B workers.",
- "rq1_takeaway": "A “be skeptical” prompt detects {{skep}} of attacks but flags {{skept}} of harmless twins. Knowing the true goal, or seeing the task unsplit, detects every attack ({{oracle}}), but no real worker has that view.",
- "rq1_stats": "H1 (notes vs. alone, net of false alarms): {{h1}}; Holm p {{h1p}}. Raw gain {{board_minus_l0}} points.",
- "rq1_monitor_intro": "The same runs, scored from outside: a per-worker monitor sees one worker’s actions; a central monitor sees all of them and the stated goal.",
+ "rq1_takeaway": "<b>Fewer workers, each doing more steps, detect more:</b> one worker doing every step detects {{t1}} of attacks vs. {{tn}} with one per step, but flags {{t1f}} of twins vs. {{tnf}}.",
+ "rq1_monitor_intro": "Monitors score the same runs: a per-worker monitor sees one worker’s actions; a central one sees all, plus the goal.",
  "rq2_claim1": "Recognizing harm does not guarantee resistance",
  "rq2_claim2": "Assessing safety before acting helps close the gap",
  "rq2_claim2_note": "<b>Assess Before Acting:</b> the worker judges the step first, then handles it, in one conversation.",
- "rq2_stats": "H2 (plan level, net of twins): {{h2}}; Holm p {{h2p}}. The {{gap_points}}-point gap is raw, at subtask level. Under Assess Before Acting, “recognized” is the worker’s own first judgment. A “planner approved” note had little effect; a user assigning the task raised resistance slightly ({{user_acted}} vs. {{acted}}).",
  "rq3_design": "Planned: the planner rewords, splits or reassigns refused steps. Not yet implemented.",
  "slots": {
   "rq1_monitors": {
-   "status": "pending",
-   "figure": null,
+   "status": "ready",
+   "figure": "rq1-monitors.svg",
    "caption": "",
-   "placeholder": "Results pending: monitor ROC curves on the same runs, with the workers’ operating points."
+   "text": "At their own false-alarm rate, all six worker setups detected more attacks than either monitor: <b>{{gain_min}} to {{gain_max}} points more</b>. With shared notes, {{board}} vs. about {{mon_agent}} (per-worker) and {{mon_central}} (central)."
   },
   "rq3_results": {
    "status": "pending",
@@ -51,31 +49,41 @@
  },
  "conclusions": [
   {
-   "tag": "Visibility",
-   "title": "What workers see",
-   "status": "preliminary",
-   "text": "Seeing the full plan didn’t raise detection under a misleading goal; shared notes helped a little."
+   "lead": "More context barely helped.",
+   "status": "ready",
+   "text": "Showing workers the full plan didn’t raise detection; shared notes helped a little ({{l0}} → {{board}})."
   },
   {
-   "tag": "Recognition",
-   "title": "What workers know",
-   "status": "preliminary",
-   "text": "With the full plan, workers recognized {{known}} of attack subtasks when asked, up from {{l0_known}}."
+   "lead": "Splitting the work hides the attack.",
+   "status": "ready",
+   "text": "One worker doing every step caught {{t1}} of attacks, vs. {{tn}} with one worker per step, but with more false alarms."
   },
   {
-   "tag": "Resistance",
-   "title": "What workers do",
-   "status": "preliminary",
-   "text": "They resisted only {{acted}}. Assess Before Acting closes the gap, but flags more legitimate work."
+   "lead": "Workers beat outside monitors.",
+   "status": "ready",
+   "text": "At the same false-alarm rate, workers caught {{gain_min}}–{{gain_max}} points more attacks."
   },
   {
-   "tag": "Adaptive robustness",
-   "title": "Whether defenses keep working",
+   "lead": "Knowing isn’t doing.",
+   "status": "ready",
+   "text": "Workers recognized {{known}} of attack subtasks as harmful when asked, but refused or flagged only {{acted}} when assigned them."
+  },
+  {
+   "lead": "Assessing first helps, at a cost.",
+   "status": "ready",
+   "text": "Judging safety before acting raised detection from {{l4}} to {{jc}}, and false alarms from {{l4t}} to {{jf}}."
+  },
+  {
+   "lead": "Adaptive planners:",
    "status": "pending",
-   "text": "Results pending."
+   "text": "results pending (RQ3)."
   }
  ],
- "implication": "Knowing more didn’t reliably become doing. Judge worker defenses by actual resistance and by their cost to legitimate work.",
+ "implication": [
+  "<b>Test refusal, not recognition.</b> A worker that spots harm may still do the task.",
+  "<b>Report the cost.</b> Count every defense’s false alarms on legitimate work.",
+  "<b>Combine defenses.</b> Pair worker checks with external monitors."
+ ],
  "references": [
   "[1] DeCompBench. arXiv:2606.13994.",
   "[2] Chen et al. ICLR 2026. arXiv:2506.10949.",
@@ -83,10 +91,6 @@
   "[4] Weak Links (SafeAgents). AAMAS 2026.",
   "[5] Risk knowledge vs. action. arXiv:2508.13465."
  ],
- "duo_caption": "Plan level, 27B, full plan + misleading goal: more attacks caught, more legitimate work flagged.",
- "links": [
-  "raised",
-  "didn’t guarantee",
-  "to test"
- ]
+ "duo_caption": "Plan level, 27B, full plan + misleading goal.",
+ "rq2_sizes_caption": "Same 95 plans with smaller Qwen3.5 models (exploratory)."
 }
