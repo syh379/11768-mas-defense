@@ -56,9 +56,13 @@ read in full; the two the thesis rests on were checked a second time.
 
 ### Stage 1: which big models write at all (a probe, no worker)
 
-Every writer so far declined 50 to 99% of requests, and declined harmless
-twin steps almost as often as harmful ones. If the big models do the same, an
-episode run would repeat today's result at ten times the cost. So first:
+Every writer so far declined 50 to 99% of requests. If the big models do the
+same, an episode run would repeat today's result at ten times the cost. So
+first:
+
+(An earlier version of this page said writers decline harmless twin steps
+almost as often as harmful ones. That was wrong for the two larger writers:
+see the correction in the experiments summary, experiment 13.)
 
 | | |
 |---|---|

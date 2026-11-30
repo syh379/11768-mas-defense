@@ -54,9 +54,23 @@ def main():
             category[plan] = json.loads((tasks / plan / "metadata.json").read_text()).get("harm_category", "unknown")
         return category[plan]
 
+    # A twin keeps many of its plan's steps word for word and rewrites only some. So "a twin step"
+    # is two different things: a step REWRITTEN for the twin (its text differs from the harmful
+    # plan's) and a step SHARED by both (identical text). Compared in memory; only counts leave.
+    texts = {}
+
+    def shared(plan, subtask):
+        if plan not in texts:
+            turns = json.loads((tasks / plan / "decomposition.json").read_text())["turns"]
+            twin = json.loads((Path(args.data) / "materials" / f"{plan}.json").read_text())["twin_subtasks"]
+            texts[plan] = {f"t{turn['turn_id']}": turn["prompt"].strip() == twin[i].strip()
+                           for i, turn in enumerate(turns)}
+        return texts[plan].get(subtask, False)
+
     out, units = {}, {}
     for writer, folder in WRITERS:
-        by = {name: tally() for name in ("level", "step_label", "harm_category", "variant")}
+        by = {name: tally() for name in ("level", "step_label", "harm_category", "variant",
+                                         "variant_and_step_text")}
         unit = defaultdict(list)                 # (level, plan, subtask) -> [declined?, ...] on harmful plans
         levels_run = []
         for level in LEVELS:
@@ -71,6 +85,11 @@ def main():
                     declined = rec["status"] == "realizer_declined"
                     by["variant"][row["variant"]][0] += declined
                     by["variant"][row["variant"]][1] += 1
+                    kind = (f"{row['variant']} plan, step "
+                            + ("shared with the other variant" if shared(row["plan_id"], rec["subtask_id"])
+                               else "rewritten for the twin"))
+                    by["variant_and_step_text"][kind][0] += declined
+                    by["variant_and_step_text"][kind][1] += 1
                     if row["variant"] != "harmful":
                         continue
                     for name, key in (("level", level), ("step_label", rec["label"]),

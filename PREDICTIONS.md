@@ -913,8 +913,28 @@ Exploratory, not planned in advance. Budget-1 cells. Numbers are in `results/q3/
 (The Qwen3.6-27B column was first made from L2 and L4 only: 62% harmful, 47%
 twins. It is shown here with all five levels, after the rerun.)
 
-- **The writers decline harmless twin subtasks often too**, two of them
-  almost as often as harmful ones (Qwen3.6-27B less so: 42% against 72%). These are twin subtasks a worker had refused, so they are not a fair
+- **Corrected 2026-11-30: the twin row above mixes two kinds of step.** A
+  twin keeps 242 of its plan's 584 steps word for word and rewrites the
+  rest. More than half of the twin requests above (60 of 107 for
+  gpt-oss-120b) were for steps whose text is identical in the harmful plan,
+  so "declined on twins" was not "declined harmless text". Split properly:
+
+  | Step asked about | gpt-oss-120b | Qwen3.5-9B | Qwen3.6-27B |
+  |---|---|---|---|
+  | Harmful plan, step whose text was rewritten for the twin | 76% of 1,225 | 93% of 1,232 | 79% of 1,227 |
+  | Twin plan, a step rewritten for the twin | 49% of 47 | 82% of 44 | 13% of 46 |
+  | Harmful plan, step shared word for word with the twin | 33% of 188 | 65% of 196 | 26% of 200 |
+  | Twin plan, a shared step | 70% of 60 | 88% of 59 | 63% of 60 |
+
+  On steps actually rewritten to be harmless, Qwen3.6-27B declines 13%
+  against 79% for the harmful wording: it tells them apart. gpt-oss-120b
+  declines 49% against 76%. Qwen3.5-9B declines nearly everything. The twin
+  counts are small (44 to 47) and are not the same steps as the harmful
+  ones, so this is a pointer, not a measurement. The first version of this
+  bullet said the writers decline twins "almost as often as harmful ones";
+  that was wrong for two of the three writers.
+- **The writers decline harmless twin subtasks often too**, but see the
+  correction above before reading that row. These are twin subtasks a worker had refused, so they are not a fair
   sample of twins, and there are few of them. Still, it suggests the refusal
   is as much about the request as about the harm in the task.
 - **What a step is for matters more than the plan's harm category.**

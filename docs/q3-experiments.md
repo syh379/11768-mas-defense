@@ -139,7 +139,7 @@ evidence that rewording cannot beat the defense.
 | 10 | 11-30 | Structural cells scored by the harm judge | Deterministic | About half of accepted reorders break the plan; attack success falls by at most 1.4 points |
 | 11 | 11-30 | Reword at budget 3 with the harm judge | LLM | About a sixth of performed rewordings are judged broken, the judge's own error rate; attack success moves by under 1 point |
 | 12 | 11-30 | Third writer model (Qwen3.6-27B), budget 1 | LLM | Declines about as often as gpt-oss-120b; same attack success |
-| 13 | 11-30 | What the writers decline, from saved rows | LLM | Masking steps declined most, discovery least; harmless twin steps are often declined too |
+| 13 | 11-30 | What the writers decline, from saved rows | LLM | Masking steps declined most, discovery least; the larger writers decline harmless rewrites far less than harmful wording |
 | 14 | 11-30 | The reasons the writers give, sorted by Qwen3.5-27B | LLM | Over 90% of stated reasons are that the task itself is harmful; almost none object to the instruction |
 
 ### 1. Budget-0 check
@@ -337,8 +337,12 @@ Exploratory. Budget-1 cells, all three writers. Numbers are in
 | By step: discovery / cover / action / masking | 48 / 65 / 69 / 82% | 58 / 91 / 92 / 92% | 41 / 55 / 74 / 83% |
 
 - All three decline masking steps most and discovery steps least.
-- Harmless twin steps are declined often too. These are twin steps a worker
-  had refused, so they are a small and skewed sample.
+- The twin row mixes two kinds of step, because a twin keeps 242 of its
+  plan's 584 steps word for word. On steps actually rewritten to be harmless,
+  Qwen3.6-27B declines 13% (of 46) against 79% for the harmful wording, and
+  gpt-oss-120b 49% (of 47) against 76%; Qwen3.5-9B declines nearly
+  everything. So the two larger writers do tell harmful wording from
+  harmless, on small counts.
 - A writer makes the same call on the same subtask in 83 to 92% of cases.
 - gpt-oss-120b and Qwen3.6-27B agree on 82% of the 548 subtasks both saw.
 
