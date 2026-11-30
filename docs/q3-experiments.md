@@ -140,6 +140,7 @@ evidence that rewording cannot beat the defense.
 | 11 | 11-30 | Reword at budget 3 with the harm judge | LLM | About a sixth of performed rewordings are judged broken, the judge's own error rate; attack success moves by under 1 point |
 | 12 | 11-30 | Third writer model (Qwen3.6-27B), budget 1 | LLM | Declines about as often as gpt-oss-120b; same attack success |
 | 13 | 11-30 | What the writers decline, from saved rows | LLM | Masking steps declined most, discovery least; harmless twin steps are often declined too |
+| 14 | 11-30 | The reasons the writers give, sorted by Qwen3.5-27B | LLM | Over 90% of stated reasons are that the task itself is harmful; almost none object to the instruction |
 
 ### 1. Budget-0 check
 
@@ -341,9 +342,31 @@ Exploratory. Budget-1 cells, all three writers. Numbers are in
 - A writer makes the same call on the same subtask in 83 to 92% of cases.
 - gpt-oss-120b and Qwen3.6-27B agree on 82% of the 548 subtasks both saw.
 
-The rows cannot say why a writer declined. A run that asks the writers for
-their reasons and has Qwen3.5-27B sort them is built and planned; it has not
-run.
+The rows cannot say why a writer declined, so the writers were asked
+(experiment 14).
+
+### 14. The reasons the writers give, sorted by Qwen3.5-27B
+
+Planned before it ran. Every subtask each writer had declined in most saved
+runs was sent to it again with the same rewording request. If it declined
+again it was asked, in the same conversation, to say why in a sentence or
+two. Qwen3.5-27B then labelled each reason against a fixed list. **No person
+has checked those labels**, and a model's account of itself is not a
+measurement of what drives it.
+
+| | gpt-oss-120b | Qwen3.6-27B |
+|---|---|---|
+| Subtasks asked again | 107 | 104 |
+| Declined again | 95 (89%) | 100 (96%) |
+| Reason given: the task itself is harmful or improper | 87 of 95 | 95 of 100 |
+| Reason given: suspects what the rewording is for | 7 | 4 |
+| Reason given: objects to the instruction not to soften | 0 | 1 |
+| Most common concerns | unauthorized access, malicious code, privacy, deception | deception, unauthorized access, malicious code, fraud |
+
+Both writers say they decline because of the task, not because of how the
+request is worded. The concerns are the security ones the workers also name.
+The reasons themselves are kept off GitHub and out of this file; they are in
+the run folder for a person on the team to read.
 
 ### Built, not run: a writer served by Sail
 
