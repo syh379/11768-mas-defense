@@ -92,5 +92,5 @@
   "[5] Risk knowledge vs. action. arXiv:2508.13465."
  ],
  "duo_caption": "Plan level, 27B, full plan + misleading goal.",
- "rq2_sizes_caption": "Same 95 plans with smaller Qwen3.5 models (exploratory)."
+ "rq2_sizes_caption": "Same 95 plans with smaller Qwen3.5 models."
 }
