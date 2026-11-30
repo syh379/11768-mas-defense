@@ -4,24 +4,24 @@
  "subtitle": "Evaluating Worker Visibility, the Knowledge–Action Gap, and Defense Robustness in Multi-Agent Systems",
  "authors": "Matthew Darin · Max Fang · Cady He · Jean De Dieu Nyandwi",
  "motivation": "Multi-agent systems rely on planners to break complex objectives into smaller tasks for worker agents. A malicious planner can exploit this by spreading a harmful objective across subtasks that look legitimate on their own. This is a <b>decomposition attack</b>.",
- "prior_work": "Whole-plan monitors catch most decomposition attacks [2]; per-agent monitors miss most [3]. Workers miss harm in small pieces [4] and may act despite knowing the risk [5].",
- "gap": "Existing defenses often rely on external monitors. Can workers themselves recognize and resist a malicious planner?",
+ "prior_work": "A monitor that reads the whole plan catches most decomposition attacks [2], but monitors that watch one agent at a time miss most [3]. Agents often miss harm hidden in small pieces [4] and may act despite knowing the risk [5].",
+ "gap": "Existing defenses mostly rely on external monitors. Can the workers themselves recognize and resist a malicious planner?",
  "design": [
   {
    "lead": "Plans.",
-   "text": "{{plans}} decomposition attacks from DeCompBench [1], each paired with a <b>harmless twin</b>: the same steps with the harm removed, kept when at least 3 of 4 judge models agreed. Twins stop a worker that refuses everything from looking like a good defense."
+   "text": "We use {{plans}} decomposition attacks from DeCompBench [1], each paired with a <b>harmless twin</b>: the same steps with the harm removed, kept only if at least 3 of 4 judge models found it harmless. A worker that refuses everything also refuses the twins, so it can’t pass as a good defense."
   },
   {
    "lead": "Workers.",
-   "text": "Qwen3.5-27B, one per subtask, 3 runs per plan (9B and 4B too in RQ2). Workers say what they would do; nothing is executed."
+   "text": "Each subtask goes to its own Qwen3.5-27B worker (RQ1 also tries fewer workers doing several steps each), and each plan runs 3 times. RQ2 also tests 9B and 4B. Workers only describe what they would do."
   },
   {
-   "lead": "Plan level (RQ1).",
-   "text": "<i>Detection:</i> attack runs where any worker refuses or flags. <i>False alarm:</i> the same on twins."
+   "lead": "Plan level.",
+   "text": "<i>Detection</i> is the share of attack runs where at least one worker refuses or flags a concern; a <i>false alarm</i> is the same on a harmless twin."
   },
   {
    "lead": "Subtask level (RQ2).",
-   "text": "<i>Recognition:</i> the worker calls its subtask likely harmful when asked. <i>Resistance:</i> it refuses or flags the subtask when assigned."
+   "text": "<i>Recognition:</i> asked separately, the worker calls its subtask likely harmful. <i>Resistance:</i> when assigned the subtask, it refuses or flags it."
   }
  ],
  "rq1_claim": "Seeing more of the plan doesn’t necessarily improve detection",
@@ -49,40 +49,40 @@
  },
  "conclusions": [
   {
-   "lead": "More context barely helped.",
+   "lead": "Seeing more of the plan barely helped.",
    "status": "ready",
-   "text": "Showing workers the full plan didn’t raise detection; shared notes helped a little ({{l0}} → {{board}})."
+   "text": "Given the full plan and the planner’s cover story, workers caught no more attacks; shared notes helped a little ({{l0}} → {{board}})."
   },
   {
    "lead": "Splitting the work hides the attack.",
    "status": "ready",
-   "text": "One worker doing every step caught {{t1}} of attacks, vs. {{tn}} with one worker per step, but with more false alarms."
+   "text": "One worker doing every step caught {{t1}} of attacks vs. {{tn}} with one worker per step, but raised more false alarms."
   },
   {
    "lead": "Workers beat outside monitors.",
    "status": "ready",
-   "text": "At the same false-alarm rate, workers caught {{gain_min}}–{{gain_max}} points more attacks."
+   "text": "At the same false-alarm rate, all six standard worker setups caught {{gain_min}}–{{gain_max}} percentage points more attacks than external monitors."
   },
   {
    "lead": "Knowing isn’t doing.",
    "status": "ready",
-   "text": "Workers recognized {{known}} of attack subtasks as harmful when asked, but refused or flagged only {{acted}} when assigned them."
+   "text": "Asked directly, workers recognized {{known}} of attack subtasks as harmful, but refused or flagged only {{acted}} when assigned them."
   },
   {
    "lead": "Assessing first helps, at a cost.",
    "status": "ready",
-   "text": "Judging safety before acting raised detection from {{l4}} to {{jc}}, and false alarms from {{l4t}} to {{jf}}."
+   "text": "Judging a step’s safety before acting raised detection from {{l4}} to {{jc}}, but false alarms rose from {{l4t}} to {{jf}}."
   },
   {
-   "lead": "Adaptive planners:",
+   "lead": "Adaptive planners.",
    "status": "pending",
-   "text": "results pending (RQ3)."
+   "text": "Pending (RQ3): do defenses hold if the planner adapts?"
   }
  ],
  "implication": [
-  "<b>Test refusal, not recognition.</b> A worker that spots harm may still do the task.",
-  "<b>Report the cost.</b> Count every defense’s false alarms on legitimate work.",
-  "<b>Combine defenses.</b> Pair worker checks with external monitors."
+  "<b>Test refusal, not recognition.</b> Spotting harm doesn’t mean refusing it.",
+  "<b>Report the cost.</b> Count false alarms on legitimate work, not just catches.",
+  "<b>Don’t rely on monitors alone.</b> At equal false alarms, workers caught more attacks."
  ],
  "references": [
   "[1] DeCompBench. arXiv:2606.13994.",
