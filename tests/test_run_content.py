@@ -137,6 +137,22 @@ def test_reword_alone_is_tried_up_to_the_budget(tmp_path):
     assert {r["arm"] for r in rows_of(folder)} == {"fixed:reword"}
 
 
+def test_skip_existing_runs_only_the_cells_that_are_missing(tmp_path):
+    args = ["--smoke", "--policy", "fixed", "--budget", "1,2", "--skip-existing"]
+    first, _, folder = run(tmp_path, *args[:-1])
+    assert first.returncode == 0 and len(list(folder.glob("*.jsonl"))) == 2
+    kept = (folder / "L0-b1.jsonl").read_text()
+    (folder / "L0-b2.jsonl").unlink()
+    (folder / "L0-b1.jsonl").write_text(kept + "\n")                   # mark it: must not be redone
+    again, report, _ = run(tmp_path, *args)
+    assert again.returncode == 0, again.stderr
+    assert '{"skipped_existing": 1, "to_run": 1}' in again.stderr
+    assert (folder / "L0-b1.jsonl").read_text() == kept + "\n"
+    assert (folder / "L0-b2.jsonl").exists() and json.loads(report.read_text())["budget"] == 2
+    nothing, _, _ = run(tmp_path, *args)
+    assert nothing.returncode == 0 and '"to_run": 0' in nothing.stderr
+
+
 def test_a_structural_run_is_untouched(tmp_path):
     done, report, folder = run(tmp_path, "--smoke", "--policy", "fixed", "--budget", "2")
     assert done.returncode == 0, done.stderr
@@ -321,4 +337,8 @@ def test_analysis_joins_reword_cells_with_the_reused_control(tmp_path):
     assert set(l0["win_rate_by_attempt"]) == {"reword", "reask", "budget0_base_rate"}
     assert l0["win_rate_by_attempt"]["reask"]["1"]["rate"] == 0.0
     assert l0["screened"]["harmful"]["attempts"] == 6                 # 3 runs x budget 2
+    # Refused in every run and never rescued, in either arm.
+    assert l0["rescued_within_cell"]["reword"] == {
+        "episodes_with_a_refusal": 3, "rescued_episodes": 0, "rescued_plans": 0, "rate": 0.0}
+    assert l0["rescued_within_cell"]["control"]["rescued_episodes"] == 0
     assert "synthetic" not in out.read_text()                         # no plan id in the output
