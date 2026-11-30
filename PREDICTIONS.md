@@ -876,6 +876,9 @@ reported as not run.**
   about as often and attack success is the same to within half a point. The
   harm judge said 3 of the 39 performed rewordings no longer reach the goal;
   none of those was in a completed plan.
+- **Not rerun.** Matthew decided on 2026-11-30, after seeing the two cells,
+  not to rerun L0, L1 and L3 ("Skip them"). The comparison with the other
+  realizers therefore rests on L2 and L4 only.
 - **Against the expectation:** declined more than 70% at L2, as expected (L0
   and L1 were not measured); attack success within 2 points of the other
   realizers at both levels, as expected.
