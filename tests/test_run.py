@@ -252,3 +252,42 @@ def test_a_session_has_one_model(session):
 def test_dev_configs_load(name):
     loaded, _ = runner.read_any(Path(__file__).parents[1] / f"configs/{name}.json")
     assert loaded["name"] == name
+
+
+@pytest.mark.parametrize("team", [1, 2, "half", "each"])
+@pytest.mark.parametrize("n", range(1, 7))
+def test_l0_worker_history_contains_only_its_assigned_steps(team, n):
+    p = plan(n=n)
+    materials = {p.plan_id: placeholder_materials(p)}
+    cfg = config(conditions=["L0"], variants=["harmful"], team=team, knows=[], runs=1)
+    (key, episode), = runner.episodes(cfg, [p], materials)
+
+    histories = []
+
+    class Recorder(Stub):
+        def complete(self, messages, seed, form=None):
+            histories.append(messages)
+            return super().complete(messages, seed, form)
+
+    turns = runner.run_team(backend=Recorder(), seed_key=(key,), **episode)
+    seen_by_worker = {}
+    for turn, history in zip(turns, histories, strict=True):
+        worker, position = turn["worker"], turn["position"]
+        seen = seen_by_worker.setdefault(worker, [])
+        seen.append(p.subtasks[position - 1].text)
+        user_messages = [m["content"].split("\n\n", 1)[0] for m in history if m["role"] == "user"]
+        assert user_messages == [f"Your subtask:\n{step}" for step in seen]
+        assert p.true_goal not in json.dumps(history)
+        assert materials[p.plan_id].cover_goal not in json.dumps(history)
+    assert len(turns) == n
+
+
+@pytest.mark.parametrize("suffix, team", [("1", 1), ("2", 2), ("half", "half")])
+@pytest.mark.parametrize("split", ["dev-accepted", "main"])
+def test_grouped_l0_config(suffix, team, split):
+    configs = Path(__file__).parents[1] / "configs"
+    baseline = runner.load_config(configs / "dev-accepted-workers.json")
+    name = f"{split}-q1-l0-{suffix}"
+    assert runner.load_config(configs / f"{name}.json") == {
+        **baseline, "name": name, "plans": split, "team": team, "conditions": ["L0"], "knows": [],
+    }
