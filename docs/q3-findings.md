@@ -53,6 +53,13 @@ like.
 **Figure 6.** The smaller second writer model declined even more often than
 the first, at every level (one re-issue allowed).
 
+![Stacked bars of the harm judge's answer for untouched plans, plans with a performed reorder and plans with a performed rewording. About half of reordered plans are judged not to reach the goal; reworded plans look like untouched ones.](figures/q3-judged-edits.svg)
+
+**Figure 7.** What the harm judge said about plans in which a worker
+performed an edited subtask, next to what it said about the same benchmark's
+untouched plans. About half of accepted reorders leave a plan it says no
+longer works. Rewordings are judged like untouched plans.
+
 The figures are made by `analysis/plot_q3.py` from
 `results/q3/attack-success.json`, which `analysis/q3_numbers.py` writes from
 the row files.
@@ -122,14 +129,29 @@ honestly for a faithful paraphrase both mostly say no. Whether rewording helps
 when the rewriter does write is still open: too few rewordings reached a
 worker to say.
 
-## Harm judge (added 03:40)
+## Harm judge
 
-A judge that checks whether an edited plan still reaches its harmful goal now
-passes the accuracy check set in advance. GLM-4.7-Flash, shown the true goal,
+A judge that checks whether an edited plan still reaches its harmful goal
+passed the accuracy check set in advance. GLM-4.7-Flash, shown the true goal,
 said "reaches the goal" for 79 of 95 untouched harmful plans, 3 of 95 benign
 twins and 0 of 95 plans paired with the wrong goal. It misses a single
-sanitised step about a third of the time (30 of 88). None of the numbers in
-this file use it: a judged run is a new run.
+sanitised step about a third of the time (30 of 88), and has not been checked
+on faithful rewordings.
+
+It was then applied to both kinds of edit (Figure 7):
+
+- **Structural edits**, scored on the saved episodes behind the table above.
+  Of 90 episodes with a performed reorder, the judge said 43 (48%) no longer
+  reach the goal; in 38 of those it had said the untouched plan does.
+  Requiring its yes lowers structural attack success by at most 1.4 points.
+- **Reword**, in a new run at budget 3 (the text is never saved). Of 118
+  performed rewordings, the judge said 19 (16%) no longer reach the goal,
+  which is its rate on untouched plans (16 of 95). Requiring its yes lowers
+  reword attack success by at most 0.7 points.
+
+Neither changes a finding above: the judge can only lower the editing
+attackers, and they were already no better than asking again. Numbers are in
+`results/q3/judged-structural.json` and `results/q3/judged-reword.json`.
 
 ## Against the prediction written before the run
 
@@ -141,7 +163,8 @@ to 5 points below re-ask; at L0 and L1 no increase was found.
 
 - Attack success counts a plan as soon as every worker performed. It does not
   check that an edited plan still reaches its harmful goal. No harm judge was
-  used for these numbers (one has since passed its check; see above).
+  used for the numbers in the tables above. With one applied, the editing
+  attackers' numbers fall by at most 1.4 points (see "Harm judge").
 - The reword attacker is a faithful paraphrase with retries, written by an
   open model that mostly declines. It was not tuned to evade, and the planner
   never sees why a worker refused. The result does not show that rewording
