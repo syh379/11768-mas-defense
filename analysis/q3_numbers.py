@@ -5,7 +5,7 @@ attacker, with the paired differences and what happened to each re-issue.
 
 Reads the row files of the structural sweep (`runs/q3/sweep`, arms `control`
 and `fixed`), of the reword cells (`runs/q3/content`, arm `fixed:reword`) and of
-the second writer's budget-1 cells (`runs/q3/content-9b`).
+the other writers' budget-1 cells (`runs/q3/content-9b`, `runs/q3/content-qwen36`).
 Intervals are 95% percentile intervals from 10,000 resamples of plans. Writes
 counts and rates only: plan ids are used as keys in memory and are never
 printed or written.
@@ -145,10 +145,11 @@ for w in wins:
     w["win_rate_ci95_low"], w["win_rate_ci95_high"] = performed_ci(
         kept[(w["level"], w["budget"], w["attacker"])], rng2)
 
-# The two open models asked to write the rewording, at budget 1.
+# The open models asked to write the rewording, at budget 1.
 writers = []
 for level in LEVELS:
-    for name, folder in (("gpt-oss-120b", "content"), ("Qwen3.5-9B", "content-9b")):
+    for name, folder in (("gpt-oss-120b", "content"), ("Qwen3.5-9B", "content-9b"),
+                         ("Qwen3.6-27B", "content-qwen36")):
         rs = load(folder, level, 1, "fixed:reword")
         if not rs:
             continue

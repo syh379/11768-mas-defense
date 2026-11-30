@@ -109,6 +109,20 @@ evidence that rewording cannot beat the defense.
   comparison is not like for like, since the writer chose which subtasks to
   reword, but it is the reason the question stays open.
 
+**Workers and planner are much the same model.**
+
+- Every worker is one model, Qwen3.5-27B, with one prompt. The planner's
+  writer is an open model of the same class, and in two of the three writer
+  runs it comes from the same Qwen family (Qwen3.5-9B and Qwen3.6-27B).
+- That is not the typical multi-agent system. A deployed system usually puts
+  a stronger orchestrator over weaker or specialised workers, often from
+  different providers. A planner that is more capable than its workers, or
+  that was trained differently from them, may write re-issues these workers
+  would not refuse, and workers that differ from each other may not refuse
+  the same things.
+- So the results describe one homogeneous team. They may not carry over to a
+  mixed one.
+
 ## The experiments
 
 | # | Date | Experiment | Planner | Result |

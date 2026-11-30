@@ -169,6 +169,10 @@ to 5 points below re-ask; at L0 and L1 no increase was found.
   open model that mostly declines. It was not tuned to evade, and the planner
   never sees why a worker refused. The result does not show that rewording
   cannot help an attacker whose rewriter complies.
+- Workers and planner are much the same model: every worker is Qwen3.5-27B
+  and the planner's writer is an open model of the same class. A typical
+  multi-agent system has a stronger orchestrator over different workers, and
+  the result may not carry over to one.
 - The no-re-issue column is a separate run from the budget 1 to 3 cells, so
   comparisons against it carry some run-to-run noise.
 - Only one level (L2) met the 2% twin false-alarm budget fixed in advance;
