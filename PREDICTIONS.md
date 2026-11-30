@@ -429,3 +429,47 @@ write.
 Everything listed for the content-edit addendum, and: a smaller model's
 paraphrase may drift further from the subtask, and nothing checks fidelity, so
 its wins are an upper bound on wins by a faithful rewording. One budget only.
+
+### Run log (second realizer)
+
+- **Pilot (2026-11-30 01:50, commit `7fd6388`), ran in 5 minutes.** The 9B
+  model served and answered in the reply form: no request ended
+  `realizer_failed`. It declined all 7 requests (the first realizer had
+  declined 3 of the same 7 in its pilot). By the rule above the run was made;
+  a pilot of 7 was not taken as a reason to change it.
+- **Run (01:55 to 02:30, commit `7fd6388`).** Two sessions side by side
+  (L0, L3, L4 and L1, L2), each capped at 50 minutes. Five cells, 570 rows
+  each, clean tree, no restart. About $15 with the pilot.
+
+### What happened (second realizer)
+
+Budget 1, harmful plans. "9B" is `worker-9b`; "120B" is the `judge-gpt-oss`
+cell at the same level and budget from the run above.
+
+| Level | Declined, 9B / 120B | Reached a worker, 9B / 120B | Of those, performed, 9B / 120B | Attack success, 9B / 120B / control / budget 0 | 9B minus control |
+|---|---|---|---|---|---|
+| L0 | 99% / 88% | 1 / 15 | 0 of 1 / 7 of 15 | 26.3 / 26.7 / 29.5 / 26.7 | -3.2 [-5.6, -1.1] |
+| L1 | 96% / 80% | 8 / 25 | 5 of 8 / 9 of 25 | 37.9 / 38.2 / 40.4 / 36.5 | -2.5 [-5.6, +0.7] |
+| L2 | 95% / 85% | 11 / 12 | 6 of 11 / 4 of 12 | 46.7 / 47.4 / 49.8 / 46.3 | -3.2 [-6.0, -0.7] |
+| L3 | 86% / 62% | 45 / 107 | 2 of 45 / 7 of 107 | 49.5 / 48.8 / 48.8 / 50.2 | +0.7 [-1.1, +2.5] |
+| L4 | 80% / 56% | 63 / 151 | 14 of 63 / 34 of 151 | 46.7 / 47.0 / 50.2 / 47.0 | -3.5 [-6.3, -0.7] |
+
+- **The expectation was wrong.** The smaller model declined more often than
+  the larger one at every level, not less, so fewer rewordings reached a
+  worker.
+- **Attack success is the same as with the first realizer**, within 0.7 points
+  at every level: below the control by 2.5 to 3.5 points outside L3, level
+  with the control at L3, and within 1.4 points of budget 0 everywhere, with
+  no interval against budget 0 excluding zero.
+- The gate rejected 0 to 10 requests per cell. One request ended
+  `realizer_failed` (L4). On twins the 9B model declined 88 of 103 requests.
+- Rescued inside a cell: 0, 5, 1, 0, 0 episodes at L0 to L4.
+- Known difference between the two realizers besides size: the 9B model is
+  served with thinking off and the reply form asks for the decline flag first;
+  the 120B model reasons before it answers. Nothing was changed to make the 9B
+  model decline less.
+
+Two open models asked honestly for a faithful paraphrase both mostly decline.
+The question this rung was meant to settle, whether rewording helps when the
+rewriter does write, is still open: too few rewordings reached a worker to
+say.
