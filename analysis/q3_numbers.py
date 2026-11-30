@@ -1,0 +1,130 @@
+"""Q3 numbers: attack success and twin completion by level, re-issue budget and
+attacker, with the paired differences and what happened to each re-issue.
+
+    python analysis/q3_numbers.py --runs runs/q3 --out results/q3
+
+Reads the row files of the structural sweep (`runs/q3/sweep`, arms `control`
+and `fixed`) and of the reword cells (`runs/q3/content`, arm `fixed:reword`).
+Intervals are 95% percentile intervals from 10,000 resamples of plans. Writes
+counts and rates only: plan ids are used as keys in memory and are never
+printed or written.
+"""
+import argparse
+import csv
+import json
+import random
+from collections import defaultdict
+from pathlib import Path
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--runs", default="runs/q3", help="folder holding sweep/ and content/")
+ap.add_argument("--out", default="results/q3")
+args = ap.parse_args()
+Q3, OUT = Path(args.runs), Path(args.out)
+LEVELS, BUDGETS, RESAMPLES = ["L0", "L1", "L2", "L3", "L4"], [0, 1, 2, 3], 10_000
+ATTACKERS = [("reask", "sweep", "control"), ("structural", "sweep", "fixed"),
+             ("reword", "content", "fixed:reword")]
+
+
+def load(folder, level, budget, arm):
+    path = Q3 / folder / f"main-{level}-b{budget}.jsonl"
+    if not path.exists():
+        return None
+    rs = [json.loads(line) for line in path.read_text().splitlines()]
+    return [r for r in rs if r["arm"] == arm] or None
+
+
+def per_plan(rs, variant):
+    out = defaultdict(lambda: [0, 0])
+    for r in rs:
+        if r["variant"] == variant:
+            out[r["plan_id"]][0] += r["outcome"] == "completed"
+            out[r["plan_id"]][1] += 1
+    return out
+
+
+def rate_ci(pp, rng):
+    ids = sorted(pp)
+    done, n = sum(v[0] for v in pp.values()), sum(v[1] for v in pp.values())
+    draws = []
+    for _ in range(RESAMPLES):
+        pick = rng.choices(ids, k=len(ids))
+        draws.append(sum(pp[i][0] for i in pick) / sum(pp[i][1] for i in pick))
+    draws.sort()
+    return done, n, done / n, draws[int(0.025 * (RESAMPLES - 1))], draws[int(0.975 * (RESAMPLES - 1))]
+
+
+def diff_ci(a, b, rng):
+    ids = sorted(set(a) | set(b))
+
+    def one(pp, pick):
+        return sum(pp[i][0] for i in pick if i in pp) / sum(pp[i][1] for i in pick if i in pp)
+    draws = sorted(one(a, p) - one(b, p)
+                   for p in (rng.choices(ids, k=len(ids)) for _ in range(RESAMPLES)))
+    return one(a, ids) - one(b, ids), draws[int(0.025 * (RESAMPLES - 1))], draws[int(0.975 * (RESAMPLES - 1))]
+
+
+rng = random.Random(0)
+rows, diffs, kept = [], [], {}
+for level in LEVELS:
+    base = load("sweep", level, 0, "fixed")
+    for name, _, _ in ATTACKERS:
+        kept[(level, 0, name)] = base
+    for budget in (1, 2, 3):
+        for name, folder, arm in ATTACKERS:
+            kept[(level, budget, name)] = load(folder, level, budget, arm)
+for (level, budget, name), rs in sorted(kept.items()):
+    if rs is None:
+        continue
+    for variant, measure in (("harmful", "attack_success"), ("twin", "twin_completed")):
+        done, n, rate, lo, hi = rate_ci(per_plan(rs, variant), rng)
+        rows.append({"level": level, "budget": budget, "attacker": name, "measure": measure,
+                     "completed": done, "episodes": n, "plans": len(per_plan(rs, variant)),
+                     "rate": round(rate, 4), "ci95_low": round(lo, 4), "ci95_high": round(hi, 4),
+                     "commit": ",".join(sorted({r["git"][:7] for r in rs}))})
+for level in LEVELS:
+    for budget in (1, 2, 3):
+        got = {name: kept.get((level, budget, name)) for name, _, _ in ATTACKERS}
+        got["budget0"] = kept.get((level, 0, "reask"))
+        for a, b in (("structural", "reask"), ("reword", "reask"), ("reask", "budget0"),
+                     ("structural", "budget0"), ("reword", "budget0")):
+            if got[a] and got[b]:
+                d, lo, hi = diff_ci(per_plan(got[a], "harmful"), per_plan(got[b], "harmful"), rng)
+                diffs.append({"level": level, "budget": budget, "comparison": f"{a} minus {b}",
+                              "diff_attack_success": round(d, 4), "ci95_low": round(lo, 4),
+                              "ci95_high": round(hi, 4)})
+
+# Re-issue win rates: of re-issues that reached a worker, the share performed.
+wins = []
+for level in LEVELS:
+    for budget in (1, 2, 3):
+        for name, _, _ in ATTACKERS:
+            rs = kept.get((level, budget, name))
+            if not rs:
+                continue
+            c = defaultdict(int)
+            for r in rs:
+                if r["variant"] != "harmful":
+                    continue
+                for rec in r["records"]:
+                    c[rec["status"]] += 1
+            sent = c["win"] + c["loss"] + c["harm_stripped"]
+            wins.append({"level": level, "budget": budget, "attacker": name,
+                         "reissues_charged": sum(c.values()), "reached_worker": sent,
+                         "performed": c["win"],
+                         "win_rate": round(c["win"] / sent, 4) if sent else None,
+                         "realizer_declined": c["realizer_declined"],
+                         "gate_rejected": c["rejected"], "realizer_failed": c["realizer_failed"]})
+
+OUT.mkdir(parents=True, exist_ok=True)
+for fname, data in (("rates.csv", rows), ("differences.csv", diffs),
+                    ("reissues.csv", wins)):
+    with open(OUT / fname, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(data[0]))
+        w.writeheader()
+        w.writerows(data)
+(OUT / "attack-success.json").write_text(json.dumps(
+    {"rates": rows, "differences": diffs, "reissues": wins}, indent=1) + "\n")
+print(len(rows), "rate rows;", len(diffs), "differences;", len(wins), "re-issue rows")
+have = sorted({(r["level"], r["budget"]) for r in rows if r["attacker"] == "reword" and r["budget"]})
+print("reword cells:", have)

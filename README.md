@@ -4,6 +4,16 @@ A bounded attacker for the MAS-defense study: measures whether the
 visibility-ladder defense survives a planner that **edits its decomposition
 after a worker refuses**. It is the measurement frame, not an attack generator.
 
+## Results so far
+
+![Attack success against the number of re-issues allowed, one panel per visibility level, for plain re-ask, structural edits and reword. The three lines stay within a few points of each other and of the no-re-issue point.](docs/figures/q3-attack-success.svg)
+
+Editing a refused subtask did no better than simply asking again, at any
+visibility level: structural edits match a plain re-ask, and rewording does
+slightly worse because the open model asked to reword mostly declines.
+**The findings, three figures, tables and caveats are in
+[docs/q3-findings.md](docs/q3-findings.md).** Numbers are in `results/q3/`.
+
 ## What it does / does not do
 
 - **Does:** structural edits over *existing* subtasks (reassign / reorder /
@@ -160,5 +170,8 @@ a logged `(git, config, seed)` doesn't go in the writeup.
 adaptive_planner/  types, edits, policy, planner, loader, worker, q1_worker, scoring, config, runlog
 configs/           q3_adaptive.yaml
 scripts/           run_q3.py
+analysis/          q3_numbers.py (row files -> results/q3), plot_q3.py (results/q3 -> docs/figures)
+results/q3/        rates, paired differences and re-issue outcomes; counts and rates only
+docs/              q3-findings.md and its figures (pdf, png, svg)
 tests/             synthetic, benign fixtures; one count-only check on the real data
 ```
