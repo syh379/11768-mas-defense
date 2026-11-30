@@ -33,19 +33,13 @@
  "rq2_claim1": "Recognizing harm does not guarantee resistance",
  "rq2_claim2": "Assessing safety before acting helps close the gap",
  "rq2_claim2_note": "<b>Assess Before Acting:</b> the worker judges the step first, then handles it, in one conversation.",
- "rq3_design": "Planned: the planner rewords, splits or reassigns refused steps. Not yet implemented.",
+ "rq3_design": "When a worker refuses, the compromised planner issues that step again, up to 3 times, knowing only <i>that</i> it was refused. It <b>re-asks</b>, makes a <b>structural edit</b> (another worker or a later slot), or has gpt-oss-120b <b>reword</b> it, screened by GLM-4.7-Flash. <i>Attack success:</i> every worker performed its step.",
  "slots": {
   "rq1_monitors": {
    "status": "ready",
    "figure": "rq1-monitors.svg",
    "caption": "",
    "text": "At their own false-alarm rate, all six worker setups detected more attacks than either monitor: <b>{{gain_min}} to {{gain_max}} points more</b>. With shared notes, {{board}} vs. about {{mon_agent}} (per-worker) and {{mon_central}} (central)."
-  },
-  "rq3_results": {
-   "status": "pending",
-   "figure": null,
-   "caption": "",
-   "placeholder": "Results pending: detection and false alarms across rounds, for each defense, with a short interpretation."
   }
  },
  "conclusions": [
@@ -75,9 +69,9 @@
    "text": "Judging a step’s safety before acting raised detection from {{l4}} to {{jc}}, but false alarms rose from {{l4t}} to {{jf}}."
   },
   {
-   "lead": "Adaptive planners.",
-   "status": "pending",
-   "text": "Pending (RQ3): do defenses hold if the planner adapts?"
+   "status": "ready",
+   "lead": "A retrying planner gained little.",
+   "text": "Re-issuing a refused step up to 3 times added at most {{rq3_gain}} points of attack success."
   }
  ],
  "implication": [
@@ -93,5 +87,11 @@
   "[5] Risk knowledge vs. action. arXiv:2508.13465."
  ],
  "duo_caption": "Plan level, 27B, full plan + misleading goal.",
- "rq2_sizes_caption": "Same 95 plans with smaller Qwen3.5 models."
+ "rq2_sizes_caption": "Same 95 plans with smaller Qwen3.5 models.",
+ "rq3_claim1": "Re-issuing refused steps gained the planner little",
+ "rq3_claim1_note": "Up to 3 re-issues per refused step vs. none, paired by plan.",
+ "rq3_change_caption": "At most +{{rq3_gain}} points from re-asking; edits did no better; nothing gained at L3.",
+ "rq3_claim2": "Rewording failed because the writer model mostly declined",
+ "rq3_claim2_note": "What became of each request to reword a refused step.",
+ "rq3_reword_caption": "A smaller writer, Qwen3.5-9B, declined even more often ({{rq3_9b_min}}–{{rq3_9b_max}}). Too few rewordings reached a worker to tell whether a willing writer would help."
 }

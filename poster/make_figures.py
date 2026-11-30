@@ -305,9 +305,9 @@ def rq2_sizes():
 
 
 def rq3_loop():
-    """The adaptive-planner loop."""
+    """The adaptive-planner loop: a refused subtask is issued again, up to three times."""
     W, H = COL, 160
-    steps = [("Initial\nassignment", RULE), ("Worker\nresponses", RULE), ("Planner gets\nfeedback", RED), ("Revised\nsubtasks", RULE)]
+    steps = [("Planner assigns\nsubtasks", RULE), ("A worker\nrefuses", RULE), ("Planner\nre-issues it", RED), ("Re-ask, edit\nor reword", RULE)]
     gap = 56
     w = (W - 3 * gap) / 4
     out = []
@@ -319,14 +319,84 @@ def rq3_loop():
             out.append(arrow(x + w, 49, x + w + gap, 49))
     last = 3 * (w + gap) + w / 2
     out.append(f'<path d="M{last} 96 V112 H{w + gap + w / 2} V100" stroke="{SOFT}" stroke-width="4" fill="none" marker-end="url(#a)" stroke-dasharray="12 8"/>'
-               + text((last + w + gap + w / 2) / 2, 154, "next round, up to 3 per plan (planned)", S - 2, "s", "middle"))
-    return svg(W, H, "".join(out), "Adaptive planner loop: assignment, worker responses, planner feedback, revised subtasks, up to three rounds.")
+               + text((last + w + gap + w / 2) / 2, 154, "the step goes to a worker again, up to 3 times", S - 2, "s", "middle"))
+    return svg(W, H, "".join(out), "Adaptive planner loop: the planner assigns subtasks, a worker refuses, the planner re-issues the step, re-asked, edited or reworded, up to three times.")
+
+
+Q3_LEVELS = [("L0", "Own subtask (L0)"), ("L1", "+ stated goal (L1)"), ("L2", "+ other titles (L2)"),
+             ("L3", "+ shared notes (L3)"), ("L4", "Full plan (L4)")]
+Q3_ARMS = [("reask", "re-ask", "circle", INK, True), ("structural", "structural edit", "square", SOFT, False),
+           ("reword", "reword", "diamond", RED, True)]
+
+
+def rq3_change():
+    """Change in attack success with up to 3 re-issues per refused step, vs. none, paired by plan (Matthew's Q3)."""
+    q3 = load("q3-attack-success.json")
+    diff = {(d["level"], d["comparison"]): d for d in q3["differences"] if d["budget"] == 3}
+    base = {r["level"]: r["rate"] for r in q3["rates"]
+            if r["budget"] == 0 and r["attacker"] == "reask" and r["measure"] == "attack_success"}
+    W, left, right, lo, hi = COL, 400, 1150, -0.06, 0.12
+    x = lambda v: left + (v - lo) / (hi - lo) * (right - left)
+    top, sub, group = 112, 24, 88
+    bottom = top + group * len(Q3_LEVELS) - 14
+    out = []
+    for lx, (key, name, shape, color, filled) in zip((14, 200, 500), Q3_ARMS):
+        out.append(marker(shape, lx + 12, 30, 11, color, filled) + text(lx + 34, 42, name, S))
+    out.append(text(W - 8, 42, "attack success", S, "s", "end") + text(W - 8, 82, "with no re-issue", S, "s", "end"))
+    for v in (-0.05, 0, 0.05, 0.10):
+        out.append(f'<path d="M{x(v):.1f} {top - 22}V{bottom}" stroke="{INK if v == 0 else RULE}" stroke-width="{3 if v == 0 else 2}"/>'
+                   + text(f"{x(v):.1f}", bottom + 40, f"{100 * v:+.0f}".replace("+0", "0").replace("-", "\u2212"), S, "s", "middle"))
+    out.append(text(f"{(left + right) / 2:.0f}", bottom + 84, "points of attack success gained (95% CI)", S, "s", "middle"))
+    for i, (lvl, label) in enumerate(Q3_LEVELS):
+        y0 = top + i * group
+        if i:
+            out.append(f'<path d="M0 {y0 - 22}H{W}" stroke="{RULE}" stroke-width="2"/>')
+        out.append(text(left - 24, y0 + sub + 12, label, M, "", "end"))
+        out.append(text(W - 8, y0 + sub + 12, f"{round(100 * base[lvl])}%", M, "b", "end"))
+        for j, (key, name, shape, color, filled) in enumerate(Q3_ARMS):
+            d, y = diff[(lvl, f"{key} minus budget0")], y0 + j * sub
+            out.append(f'<path d="M{x(d["ci95_low"]):.1f} {y}H{x(d["ci95_high"]):.1f}" stroke="{color}" stroke-width="4"/>')
+            out.append(marker(shape, x(d["diff_attack_success"]), y, 10, color, filled))
+    return svg(W, bottom + 100, "".join(out), "Change in attack success with up to three re-issues of each refused step, against none, "
+               "for re-ask, structural edit and reword at each visibility level: at most about seven points, and none at L3.")
+
+
+def rq3_reword():
+    """What became of each request to reword a refused step, with 3 re-issues allowed (Matthew's Q3)."""
+    rows = {r["level"]: r for r in load("q3-attack-success.json")["reissues"] if r["budget"] == 3 and r["attacker"] == "reword"}
+    W, left, right = COL, 400, 1170
+    x = lambda v: left + v * (right - left)
+    segs = [("writer declined", CHAR), ("screened out", "#9aa1a9"), ("not performed", RULE), ("performed", RED)]
+    out, lx = [], 14
+    for name, color in segs:
+        out.append(f'<rect x="{lx}" y="16" width="26" height="26" fill="{color}"/>' + text(lx + 38, 40, name, S))
+        lx += 38 + len(name) * 17.5 + 44
+    top, step, bar = 100, 50, 36
+    out.append(text(W - 8, top - 18, "requests", S, "s", "end"))
+    for i, (lvl, label) in enumerate(Q3_LEVELS):
+        r, y = rows[lvl], top + i * step
+        n = r["reissues_charged"]
+        parts = [r["realizer_declined"], n - r["realizer_declined"] - r["reached_worker"],
+                 r["reached_worker"] - r["performed"], r["performed"]]
+        out.append(text(left - 24, y + bar - 8, label, M, "", "end"))
+        acc = 0
+        for k, (name, color) in zip(parts, segs):
+            out.append(f'<rect x="{x(acc / n):.1f}" y="{y}" width="{x((acc + k) / n) - x(acc / n):.1f}" height="{bar}" fill="{color}"/>')
+            acc += k
+        share = r["realizer_declined"] / n
+        out.append(text(f"{x(share / 2):.1f}", y + bar - 9, f"{round(100 * share)}%", S, "w b", "middle"))
+        out.append(text(W - 8, y + bar - 8, f"{n:,}", S, "s", "end"))
+    bottom = top + 4 * step + bar + 8
+    ticks = "".join(text(f"{x(v):.1f}", bottom + 40, f"{v:.0%}", S, "s", "middle") for v in (0, 0.25, 0.5, 0.75, 1))
+    out.append(f'<path d="M{left} {bottom}H{right}" stroke="{RULE}" stroke-width="2"/>' + ticks)
+    out.append(text(f"{(left + right) / 2:.0f}", bottom + 84, "share of reword requests, 3 allowed per refused step", S, "s", "middle"))
+    return svg(W, bottom + 100, "".join(out), "What became of each request to reword a refused step: the writer model declined most of them at every level.")
 
 
 def write_all():
     figures = {"threat-model": threat_model(), "workflow": workflow(),
                "rq1-main": rq1_main(), "rq1-monitors": rq1_monitors(), "rq2-knows": rq2_knows(),
-               "rq2-sizes": rq2_sizes(), "rq3-loop": rq3_loop()}
+               "rq2-sizes": rq2_sizes(), "rq3-loop": rq3_loop(), "rq3-change": rq3_change(), "rq3-reword": rq3_reword()}
     for name, body in figures.items():
         (HERE / "figures" / f"{name}.svg").write_text(body)
     return sorted(figures)

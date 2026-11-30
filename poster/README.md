@@ -27,17 +27,16 @@ poster/canva/build.sh
 | File | What |
 |---|---|
 | `content.json` | **All text**: title, section text, the design list, conclusions and references (both in column 1), and the pending slots. `{{name}}` stands for a number computed from the results |
-| `inputs/` | **All numbers**: result files copied from the frozen test run (`freeze-main-2026-11-28`, PR 1). `main-results.json` and `q1-team-size.json` are Max's `results/q1-monitors/results.json` and `results/q1-team-size/results.json` (PR 3): the same test run plus the monitor ROC curves and the team-size runs |
+| `inputs/` | **All numbers**: result files copied from the frozen test run (`freeze-main-2026-11-28`, PR 1). `main-results.json` and `q1-team-size.json` are Max's `results/q1-monitors/results.json` and `results/q1-team-size/results.json` (PR 3): the same test run plus the monitor ROC curves and the team-size runs. `q3-attack-success.json` is Matthew's `results/q3/attack-success.json` (branch `q3-results`): the adaptive-planner runs |
 | `build_poster.py` | Computes every number from `inputs/` and fills the template. It stops if a number has no value, or if H1 or H2 is no longer supported (update the text, then that check) |
-| `make_figures.py` | Draws the seven figures in `figures/` from `inputs/`. Each is drawn at the width it is placed at, so labels print at 24 pt or more |
+| `make_figures.py` | Draws the nine figures in `figures/` from `inputs/`. Each is drawn at the width it is placed at, so labels print at 24 pt or more |
 | `template.html` | Layout and styling only |
 | `assets/` | The CMU seal in the title band (300 px PNG; swap in a larger official file for a crisper print) |
 
-## Inserting the remaining results
+## Updating results
 
-1. **Adaptive planner (RQ3).** Put the figure in `figures/`, then in `content.json` set `slots.rq3_results` to `"status": "ready"` with `figure`, `caption` and `text` (as `slots.rq1_monitors` is). Also update the last bullet of `conclusions` (Adaptive planners), `rq3_design` (now says "planned, not yet implemented"), and the "(planned)" label in `rq3_loop()` in `make_figures.py`.
-2. **New numbers.** Replace the files in `inputs/` and rebuild. Nothing is typed by hand.
-3. **Human check of twins.** When done, say so in the Plans line of `design` in `content.json`.
+1. **New numbers.** Replace the files in `inputs/` and rebuild. Nothing is typed by hand. For a rerun of RQ3 (for example with another writer model), replace `inputs/q3-attack-success.json`; the RQ3 charts and text that name gpt-oss-120b, GLM-4.7-Flash or Qwen3.5-9B are in `content.json` (`rq3_design`, `rq3_reword_caption`).
+2. **Human check of twins.** When done, say so in the Plans line of `design` in `content.json`.
 
 The headline numbers (the RQ1 trio, the Assess Before Acting trade-off) are filled from `inputs/` too. A p-value at the bootstrap's resolution floor prints as a bound (≤ 0.0004).
 

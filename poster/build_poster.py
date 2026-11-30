@@ -18,6 +18,7 @@ HERE = Path(__file__).parent
 content = json.loads((HERE / "content.json").read_text())
 load = lambda name: json.loads((HERE / "inputs" / name).read_text())
 res, kvd, team = load("main-results.json"), load("main-knows-vs-does.json"), load("q1-team-size.json")
+q3 = load("q3-attack-success.json")
 cond = res["performed"]["conditions"]
 WORKER_SETUPS = ("L0", "L1", "L2", "L3", "L4", "board")
 
@@ -95,6 +96,12 @@ def values():
     v |= {"t1": pct(t["1"]["catch"]["estimate"]), "t1f": pct(t["1"]["false_alarm"]["estimate"]),
           "tn": pct(t["each"]["catch"]["estimate"]), "tnf": pct(t["each"]["false_alarm"]["estimate"]),
           "t1_net": f"+{round(100 * net['estimate'])} points [{round(100 * net['low'])}, {round(100 * net['high'])}]"}
+    # Adaptive planner, up to 3 re-issues per refused step (Matthew's Q3). Changes are paired by plan, vs. no re-issue.
+    gained = [d["diff_attack_success"] for d in q3["differences"] if d["budget"] == 3 and d["comparison"].endswith("minus budget0")]
+    declined = [r["realizer_declined"] / r["reissues_charged"] for r in q3["reissues"] if r["budget"] == 3 and r["attacker"] == "reword"]
+    small = [w["declined_share"] for w in q3["writers"] if w["writer"] == "Qwen3.5-9B"]
+    v |= {"rq3_gain": str(round(100 * max(gained))), "rq3_decl_min": pct(min(declined)), "rq3_decl_max": pct(max(declined)),
+          "rq3_9b_min": pct(min(small)), "rq3_9b_max": pct(max(small))}
     assert res["plans"] == 95 and h1["supported"] and h2["supported"] and min(gains) > 0
     return v
 
@@ -124,7 +131,8 @@ def build():
     }
     for key in ("motivation", "prior_work", "gap", "rq1_claim", "rq1_claim_note",
                 "rq1_takeaway", "rq1_monitor_intro", "rq1_claim2", "rq2_claim1", "rq2_claim2",
-                "rq2_claim2_note", "duo_caption", "rq2_sizes_caption", "rq3_design"):
+                "rq2_claim2_note", "duo_caption", "rq2_sizes_caption", "rq3_design", "rq3_claim1", "rq3_claim1_note",
+                "rq3_change_caption", "rq3_claim2", "rq3_claim2_note", "rq3_reword_caption"):
         parts[key] = c[key]
     page = (HERE / "template.html").read_text()
     page = re.sub(r"\{\{slot:(\w+)\}\}", lambda m: slot(c["slots"][m[1]]), page)
