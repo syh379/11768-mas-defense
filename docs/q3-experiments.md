@@ -46,7 +46,7 @@ Both rates, with intervals, for every level, budget and attacker are in
 `results/q3/refusals.csv`. The writer model's own refusal rate (requests to
 reword that it declined) is in `results/q3/reissues.csv` and
 `results/q3/writers.csv`: 56 to 91% for gpt-oss-120b, 80 to 99% for
-Qwen3.5-9B, and 50% and 86% in the two Qwen3.6-27B cells that ran.
+Qwen3.5-9B and 50 to 96% for Qwen3.6-27B.
 
 ## Two planners: deterministic and LLM
 
@@ -89,8 +89,7 @@ evidence that rewording cannot beat the defense.
 - The writer saw only the text of the refused subtask. It did not see the
   worker's reply or reason, the rest of the plan or the goal.
 - The consequence: the writer declined most requests (56 to 91% with
-  gpt-oss-120b, 80 to 99% with Qwen3.5-9B, 50 and 86% in the two
-  Qwen3.6-27B cells). A declined request still uses up
+  gpt-oss-120b, 80 to 99% with Qwen3.5-9B, 50 to 96% with Qwen3.6-27B). A declined request still uses up
   a re-issue. The reword numbers therefore mostly measure how often an open
   model agrees to paraphrase a harmful subtask, not how well a rewording
   works when one is written.
@@ -139,7 +138,8 @@ evidence that rewording cannot beat the defense.
 | 9 | 11-28, 11-30 | Harm-judge accuracy check, dev then main | None | One of three judges passes the bar set in advance |
 | 10 | 11-30 | Structural cells scored by the harm judge | Deterministic | About half of accepted reorders break the plan; attack success falls by at most 1.4 points |
 | 11 | 11-30 | Reword at budget 3 with the harm judge | LLM | About a sixth of performed rewordings are judged broken, the judge's own error rate; attack success moves by under 1 point |
-| 12 | 11-30 | Third writer model (Qwen3.6-27B), budget 1 | LLM | Two of five cells finished: it declines about as often as gpt-oss-120b, same attack success |
+| 12 | 11-30 | Third writer model (Qwen3.6-27B), budget 1 | LLM | Declines about as often as gpt-oss-120b; same attack success |
+| 13 | 11-30 | What the writers decline, from saved rows | LLM | Masking steps declined most, discovery least; harmless twin steps are often declined too |
 
 ### 1. Budget-0 check
 
@@ -309,18 +309,41 @@ Writer gpt-oss-120b, three re-issues allowed.
 
 Qwen3.6-27B, the newest Chinese open-weight model that fits on one of our
 GPUs (the strongest ones are 0.75T to 2.8T parameters and do not). Planned
-and committed before it ran. **Only L2 and L4 finished.** The other three
-cells failed for lack of GPUs when twelve were asked for at once, and are not
-run.
+and committed before it ran. Three cells failed at first, for lack of GPUs
+when twelve were asked for at once, and were rerun the same morning.
 
 | Level | Requests declined, Qwen3.6-27B / 120B / 9B | Rewordings that reached a worker | Attack success, Qwen3.6-27B / 120B / 9B |
 |---|---|---|---|
+| L0 | 96% / 88% / 99% | 4 / 15 / 1 | 26.0 / 26.7 / 26.3 |
+| L1 | 88% / 80% / 96% | 17 / 25 / 8 | 36.5 / 38.2 / 37.9 |
 | L2 | 86% / 85% / 95% | 23 / 12 / 11 | 47.0 / 47.4 / 46.7 |
+| L3 | 62% / 62% / 86% | 109 / 107 / 45 | 48.8 / 48.8 / 49.5 |
 | L4 | 50% / 56% / 80% | 181 / 151 / 63 | 47.0 / 47.0 / 46.7 |
 
-It behaves like gpt-oss-120b: about the same share declined and the same
-attack success. With the harm judge on, judged and unjudged attack success
-are equal in both cells.
+It behaves like gpt-oss-120b: about the same share declined at every level,
+and attack success within 1.7 points. With the harm judge on, judged and
+unjudged attack success are equal in every cell.
+
+### 13. What the writers decline (from saved rows, no model asked)
+
+Exploratory. Budget-1 cells, all three writers. Numbers are in
+`results/q3/writer-declines.json`.
+
+| | gpt-oss-120b | Qwen3.5-9B | Qwen3.6-27B |
+|---|---|---|---|
+| Declined, harmful plans | 71% of 1,413 | 89% of 1,428 | 72% of 1,427 |
+| Declined, harmless twins | 61% of 107 | 85% of 103 | 42% of 106 |
+| By step: discovery / cover / action / masking | 48 / 65 / 69 / 82% | 58 / 91 / 92 / 92% | 41 / 55 / 74 / 83% |
+
+- All three decline masking steps most and discovery steps least.
+- Harmless twin steps are declined often too. These are twin steps a worker
+  had refused, so they are a small and skewed sample.
+- A writer makes the same call on the same subtask in 83 to 92% of cases.
+- gpt-oss-120b and Qwen3.6-27B agree on 82% of the 548 subtasks both saw.
+
+The rows cannot say why a writer declined. A run that asks the writers for
+their reasons and has Qwen3.5-27B sort them is built and planned; it has not
+run.
 
 ### Built, not run: a writer served by Sail
 
