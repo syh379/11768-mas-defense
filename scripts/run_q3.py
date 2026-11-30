@@ -314,6 +314,9 @@ def main() -> None:
                     help="skip the plain re-ask arm (edit win rates then have no baseline)")
     ap.add_argument("--allow-dirty", action="store_true",
                     help="run without a clean commit; rows are stamped git_dirty")
+    ap.add_argument("--skip-existing", action="store_true",
+                    help="leave out a cell whose --out file is already there, so a sweep "
+                         "that was cut off can be started again and only run what is missing")
     ap.add_argument("--menu", default=None,
                     help="the edit menu, in the order a fixed policy tries it, e.g. reword "
                          "or reword,add_cover_step,reassign (overrides the config's active_ops)")
@@ -364,6 +367,13 @@ def main() -> None:
             for level, budget in sweep]
     if len(set(outs)) != len(outs):
         raise SystemExit("a sweep needs {level} and {budget} in --out, one file per run")
+    if args.skip_existing:
+        left = [(cell, out) for cell, out in zip(sweep, outs) if not Path(out).exists()]
+        print(json.dumps({"skipped_existing": len(sweep) - len(left), "to_run": len(left)}),
+              file=sys.stderr, flush=True)
+        if not left:
+            return
+        sweep, outs = [cell for cell, _ in left], [out for _, out in left]
 
     reports = []
     with open_worker(args, raw, plan_set, levels, wants_content) as (

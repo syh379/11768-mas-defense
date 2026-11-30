@@ -272,3 +272,22 @@ seen. Everything below is about getting the run to work.
   produced (counts) and the **shape** of the rewordings (length in characters,
   and which code points outside printable ASCII they contain). The shape is
   not text and is also added to each cell's report.
+- **Diagnostic, L0 budget 1 (2026-11-28 23:01, commit `e3d3a9d`), ran through
+  in 12 minutes.** Same cell and seeds as the stalled attempt, and no freeze,
+  so the rewordings do not reliably freeze the worker. The stall is
+  unexplained. The 31 rewordings produced were 195 to 571 characters; 16
+  contain non-ASCII punctuation (U+2011, U+2014, U+202F, U+2019).
+  - Before it was launched it was said that a completed diagnostic would count
+    as the L0 budget-1 cell. It completed, so it is that cell
+    (`runs/q3/content/main-L0-b1.jsonl`), and **a result has now been seen**:
+    the realizer declined 193 of 220 rewording requests on harmful plans and
+    10 of 14 on twins; 15 rewordings reached a worker and 7 were performed;
+    attack success 26.7%, against 29.5% in the reused control and 26.7% at
+    budget 0.
+  - 40 of 570 episodes had first replies different from the budget-0 cell's,
+    from server batching alone. Comparisons across sessions carry that noise.
+    A within-cell count of plans rescued by a re-issue is to be added to the
+    analysis; it is **added after seeing this cell**.
+- **The remaining 14 cells** run from the commit that adds this entry, with
+  `--skip-existing`, so a run that is cut off is started again and only runs
+  what is missing. Nothing else about the run changes.
