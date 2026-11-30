@@ -18,7 +18,7 @@ h1{font-size:88pt;line-height:1.02;margin:0;font-weight:700;letter-spacing:-0.01
 .col{display:flex;flex-direction:column;gap:0.14in;min-height:0}
 .col+.col{border-left:2px solid var(--rule);padding-left:0.7in;margin-left:-0.35in}
 .col:first-child{gap:0.14in}
-.col:first-child .sec{margin-top:0.26in}
+.col:first-child .sec{margin-top:0.2in}
 .col:first-child .refs{margin-top:auto}
 .sec{margin-top:0.3in}
 h2.m{font-size:40pt;line-height:1.1;margin:0;font-weight:700;background:var(--head);border-radius:12px;padding:0.1in 0.22in}
@@ -61,6 +61,7 @@ table.m{border-collapse:collapse;width:100%;font-size:25pt;line-height:1.22}
 .concl li.pending{color:var(--faint);font-style:italic}.concl li.pending b{color:var(--faint)}
 .design{margin:0.06in 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:0.16in}
 .design b{color:var(--red)}
+.lim b{color:var(--red)}
 .refs{font-size:24pt;line-height:1.3;color:var(--soft)}
 .refs b{color:var(--ink);margin-right:0.1in}
 
@@ -88,6 +89,7 @@ table.m{border-collapse:collapse;width:100%;font-size:25pt;line-height:1.22}
  <ul class="concl">{{conclusions}}</ul>
  <h3 class="sec impl">Design implications</h3>
  <ul class="concl">{{implication}}</ul>
+ <p class="small sec lim">{{limitations}}</p>
  <p class="refs sec"><b>References</b> {{references}}</p>
 </div>
 

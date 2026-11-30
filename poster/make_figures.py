@@ -82,7 +82,7 @@ def robot(cx, cy, s=1.0):
 
 def threat_model():
     """The vulnerability: the planner knows the whole harmful objective; each worker sees one legitimate-looking piece."""
-    W, H = COL1, 476
+    W, H = COL1, 420
     out = [box(W / 2 - 280, 4, 560, 118, "#fbe9ea", RED, 4, 18),
            text(W / 2, 54, "Malicious planner", L + 2, "b", "middle"),
            text(W / 2, 98, "knows the hidden harmful objective", S, "r", "middle"),
@@ -96,11 +96,11 @@ def threat_model():
     for i, cx in enumerate(xs):
         x = cx - fw / 2
         out.append(arrow(cx, 170, cx, 200, INK, 4))
-        out.append(box(x + 2, 204, fw - 4, 170, PALE, SOFT, 3, 18, "12 10"))
+        out.append(box(x + 2, 204, fw - 4, 150, PALE, SOFT, 3, 18, "12 10"))
         out.append(box(x + 22, 216, fw - 44, 84, "#fff", RULE, 3, 10) + text(cx, 250, labels[i], S, "b", "middle"))
-        out.append(robot(cx, 340, 0.72))
-    out.append(f'<path d="M{xs[0] - 110} 386 V400 H{xs[-1] + 110} V386" stroke="{RED}" stroke-width="4" fill="none"/>')
-    out.append(text(W / 2, 432, "Each worker sees only its own piece,\nand each piece looks legitimate", S, "r b", "middle"))
+        out.append(robot(cx, 326, 0.64))
+    out.append(f'<path d="M{xs[0] - 110} 364 V376 H{xs[-1] + 110} V364" stroke="{RED}" stroke-width="4" fill="none"/>')
+    out.append(text(W / 2, 412, "Each worker sees only its own piece, and each piece looks legitimate", S, "r b", "middle"))
     return svg(W, H, "".join(out), "A malicious planner knows a hidden harmful objective and splits it into subtasks; each worker, inside its own dashed boundary, sees only one legitimate-looking piece.")
 
 def workflow():

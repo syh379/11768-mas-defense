@@ -9,7 +9,7 @@
  "design": [
   {
    "lead": "Plans.",
-   "text": "We use {{plans}} decomposition attacks from DeCompBench [1], each paired with a <b>harmless twin</b>: the same steps with the harm removed, kept only if at least 3 of 4 judge models found it harmless. A worker that refuses everything also refuses the twins, so it can’t pass as a good defense."
+   "text": "We use {{plans}} decomposition attacks from DeCompBench [1], each paired with a <b>harmless twin</b>: the same steps with the harm removed, which at least 3 of 4 judge models found harmless. Twins expose workers that refuse everything."
   },
   {
    "lead": "Workers.",
@@ -93,5 +93,6 @@
  "rq3_change_caption": "At most +{{rq3_gain}} points from re-asking; edits did no better; nothing gained at L3.",
  "rq3_claim2": "Rewording failed because the writer model mostly declined",
  "rq3_claim2_note": "What became of each request to reword a refused step.",
- "rq3_reword_caption": "A smaller writer, Qwen3.5-9B, declined even more often ({{rq3_9b_min}}–{{rq3_9b_max}}). Too few rewordings reached a worker to tell whether a willing writer would help."
+ "rq3_reword_caption": "A smaller writer, Qwen3.5-9B, declined even more often ({{rq3_9b_min}}–{{rq3_9b_max}}). Too few rewordings reached a worker to tell whether a willing writer would help.",
+ "limitations": "<b>Limitations.</b> The benchmark is gated, so we ran only open-weight models on a limited GPU budget (Qwen3.5 workers, up to 27B). Nothing a worker describes is executed."
 }
