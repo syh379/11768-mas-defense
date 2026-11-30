@@ -122,7 +122,8 @@ class Ledger:
     def __init__(self, path: Path, prices: dict, max_dollars: float) -> None:
         self.path, self.prices, self.max_dollars = path, prices, max_dollars
         self.lock, self.dollars, self.stop = threading.Lock(), 0.0, threading.Event()
-        self.stopped_by: str | None = None      # "spending cap", "time limit" or "key refused"
+        self.stopped_by: str | None = None      # "spending cap", "time limit", "key refused", or an error
+        self._halting = threading.Lock()
         self.done: set[tuple] = set()
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
@@ -134,9 +135,10 @@ class Ledger:
             self.halt("spending cap")
 
     def halt(self, why: str) -> None:
-        if not self.stop.is_set():
-            self.stopped_by = why
-        self.stop.set()
+        with self._halting:                     # the first reason given is the one reported
+            if not self.stop.is_set():
+                self.stopped_by = why
+            self.stop.set()
 
     @staticmethod
     def key(row: dict) -> tuple:
@@ -241,6 +243,13 @@ def main() -> None:
     print(json.dumps({"items": counts, "used": dict(Counter(i["kind"] for i in items)),
                       "models": names, "draws": args.draws}), file=sys.stderr, flush=True)
 
+    # Prices for every listed model, so rows left by an earlier run with other models are
+    # charged at their own rate. Built first: a folder already at the cap sends nothing at all.
+    ledger = Ledger(out / "calls.jsonl", {n: listed[n].get("price") for n in listed},
+                    args.max_dollars)
+    if ledger.stopped_by == "spending cap":
+        raise SystemExit(f"{out} is already at the spending cap "
+                         f"(about ${ledger.dollars:.2f} of ${args.max_dollars:g}); nothing was sent")
     dropped = {}
     if offline:
         git, dirty = git_state(str(ROOT))
@@ -269,13 +278,12 @@ def main() -> None:
         if not backends:
             raise SystemExit("no model answered; nothing was sent")
 
-    # Prices for every listed model, so rows left by an earlier run with other models are
-    # charged at their own rate.
-    ledger = Ledger(out / "calls.jsonl", {n: listed[n].get("price") for n in listed},
-                    args.max_dollars)
     try:
         run(backends, specs, items, args.draws, ledger, git, args.threads)
-    finally:                                 # written however the run ends
+    except BaseException as error:           # so a crash is not reported as a clean finish
+        ledger.halt(f"error: {type(error).__name__}")
+        raise
+    finally:                                 # written once sending has started, however it ends
         report = {"git": git, "git_dirty": dirty, "plan_set": args.plans, "draws": args.draws,
                   "pilot": args.pilot, "items": counts,
                   "items_used": dict(Counter(i["kind"] for i in items)),

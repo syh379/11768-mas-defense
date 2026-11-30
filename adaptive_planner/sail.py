@@ -32,6 +32,7 @@ carry a status code only: a provider's error body can quote the prompt.
 """
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import threading
@@ -154,13 +155,13 @@ class Sail:
                     raise self.out_of_time
                 try:
                     status, headers, parsed = self._post(body, self._key, min(left, 600))
-                except (urllib.error.URLError, TimeoutError, OSError):
-                    status, headers, parsed = 0, {}, {}
+                except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError):
+                    status, headers, parsed = 0, {}, {}       # a broken or cut-off connection
                 if status == 200 and parsed.get("choices"):
                     return parsed
                 if status in (401, 403):
                     raise KeyRefused(f"Sail refused the key (status {status}). Check "
-                                     f"${KEY_ENV}. No further call is made.")
+                                     f"${KEY_ENV}. No new call is started.")
                 # Tried again: a network error (0), a busy or failing server, and a 200
                 # whose body could not be read. Not tried again: any other status.
                 if attempt == tries or status not in (0, 200, *RETRY_ON):
@@ -186,7 +187,7 @@ def list_models(key: str, timeout: float = 30.0) -> set[str] | None:
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             listed = json.load(response)
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError):
         return None
     rows = listed.get("data", listed) if isinstance(listed, dict) else listed
     return {str(row.get("id")) for row in rows if isinstance(row, dict)} or None
