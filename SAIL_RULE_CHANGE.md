@@ -1,9 +1,10 @@
 # Rule change: a realizer served by Sail
 
-Proposed 2026-11-30. A record of a change to how the project handles gated
-text, so the change is dated and attributed rather than made silently. Approve
-and commit before any run that names a `sail:` realizer; `scripts/run_q3.py`
-refuses to start such a run until the line below carries a name.
+Proposed 2026-11-30, amended the same day to cover the probe's twin steps. A
+record of a change to how the project handles gated text, so the change is dated and attributed rather than made silently. Approve
+and commit before any run that names a `sail:` realizer or runs the probe;
+`scripts/run_q3.py` and `scripts/sail_probe.py` refuse to start until the
+line below carries a name.
 
 Approved by: ____________________ (date ________)
 (the person/people who own the project's rules; one line each)
@@ -21,7 +22,7 @@ open-weight models (Kimi K3.1 Pro, GLM-5.3, DeepSeek V4 Pro) are 0.75T to
 
 | Before | After |
 |---|---|
-| Gated benchmark text is sent only to the team's own Modal containers, which have no network (code repo, decisions 14, 16 and 17). | The text of a **refused subtask** is also sent to Sail, a third party, inside the realizer's prompt, when a `sail:` realizer is named. Nothing else is sent: no plan, no goal, no twin, no worker reply. |
+| Gated benchmark text is sent only to the team's own Modal containers, which have no network (code repo, decisions 14, 16 and 17). | The text of a **refused subtask** is also sent to Sail, a third party, inside the realizer's prompt, when a `sail:` realizer is named. In the probe (`scripts/sail_probe.py`) the **twin's wording of that same step** is sent as well: 158 twin steps, harmless by construction, each one step at a time. Nothing else is sent: no whole plan, no goal, no title, no board note, no worker reply. |
 | Every model's sampling is fixed by a seed. | A `sail:` realizer cannot be seeded (the API takes none). Its rewordings are not reproducible call for call. Recorded in every row's settings. |
 
 ## What the team is relying on

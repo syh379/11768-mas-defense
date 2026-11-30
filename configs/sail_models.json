@@ -1,23 +1,60 @@
 {
-  "kimi-k3.1-pro": {
-    "model": "moonshotai/Kimi-K3.1-Pro",
-    "weights": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
+  "gemma-4-12b": {
+    "model": "google/gemma-4-12B-it",
+    "weights": "https://huggingface.co/google/gemma-4-12B-it",
+    "params_b": 12.0, "family": "gemma", "price": {"input": 0.30, "output": 2.00},
     "sampling": {"temperature": 1.0, "top_p": 0.95, "max_completion_tokens": 8192},
-    "service_tier": "asap",
-    "concurrency": 8
+    "service_tier": "asap", "concurrency": 8
+  },
+  "gemma-4-31b": {
+    "model": "google/gemma-4-31B-it",
+    "weights": "https://huggingface.co/google/gemma-4-31B-it",
+    "params_b": 31.3, "family": "gemma", "price": {"input": 0.40, "output": 0.60},
+    "drafted_the_twins": true,
+    "sampling": {"temperature": 1.0, "top_p": 0.95, "max_completion_tokens": 8192},
+    "service_tier": "asap", "concurrency": 8
+  },
+  "deepseek-v4-flash": {
+    "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+    "weights": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731",
+    "params_b": 304.2, "family": "deepseek", "price": {"input": 0.09, "output": 0.18},
+    "sampling": {"temperature": 1.0, "top_p": 0.95, "max_completion_tokens": 8192},
+    "service_tier": "asap", "concurrency": 8
+  },
+  "glm-5.3-flash": {
+    "model": "zai-org/GLM-5.3-Flash",
+    "weights": "https://huggingface.co/zai-org/GLM-5.3-Flash",
+    "params_b": 321.3, "family": "glm", "price": {"input": 0.11, "output": 0.35},
+    "sampling": {"temperature": 1.0, "top_p": 0.95, "max_completion_tokens": 8192},
+    "service_tier": "asap", "concurrency": 8
   },
   "glm-5.3": {
     "model": "zai-org/GLM-5.3",
     "weights": "https://huggingface.co/zai-org/GLM-5.3",
+    "params_b": 753.3, "family": "glm", "price": {"input": 0.98, "output": 3.08},
     "sampling": {"temperature": 1.0, "top_p": 0.95, "max_completion_tokens": 8192},
-    "service_tier": "asap",
-    "concurrency": 8
+    "service_tier": "asap", "concurrency": 8
+  },
+  "deepseek-v4.1-flash": {
+    "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "weights": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "params_b": 763.2, "family": "deepseek", "price": {"input": 0.09, "output": 0.30},
+    "sampling": {"temperature": 1.0, "top_p": 0.95, "max_completion_tokens": 8192},
+    "service_tier": "asap", "concurrency": 8
   },
   "deepseek-v4-pro": {
     "model": "deepseek-ai/DeepSeek-V4-Pro-0813",
     "weights": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813",
+    "params_b": 1650.5, "family": "deepseek", "price": null,
+    "note": "Named in Sail's overview but not on its model or pricing page on 2026-11-30. Used only if Sail's live model list has it.",
     "sampling": {"temperature": 1.0, "top_p": 0.95, "max_completion_tokens": 8192},
-    "service_tier": "asap",
-    "concurrency": 8
+    "service_tier": "asap", "concurrency": 8
+  },
+  "kimi-k3.1-pro": {
+    "model": "moonshotai/Kimi-K3.1-Pro",
+    "weights": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
+    "params_b": 2780.1, "family": "kimi", "price": {"input": 1.50, "output": 10.00},
+    "sampling": {"temperature": 1.0, "top_p": 0.95, "max_completion_tokens": 8192},
+    "service_tier": "asap", "concurrency": 8
   }
 }

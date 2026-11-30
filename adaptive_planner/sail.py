@@ -161,12 +161,30 @@ class Sail:
                 "minutes": round((time.monotonic() - self.started) / 60, 1)}
 
 
-def open_sail(name: str, minutes: float, out_of_time=TimeoutError) -> tuple[Sail, dict]:
-    """(backend, spec) for a `sail:NAME` realizer. Needs $SAIL_API_KEY."""
-    spec = spec_of(name)
+def list_models(key: str, timeout: float = 30.0) -> set[str] | None:
+    """The model names Sail says this key can use, or None if the list could
+    not be read. Sends nothing but the key."""
+    request = urllib.request.Request(URL.rsplit("/chat/", 1)[0] + "/models",
+                                     headers={"Authorization": f"Bearer {key}"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            listed = json.load(response)
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        return None
+    rows = listed.get("data", listed) if isinstance(listed, dict) else listed
+    return {str(row.get("id")) for row in rows if isinstance(row, dict)} or None
+
+
+def key_from_env() -> str:
     key = os.environ.get(KEY_ENV, "").strip()
     if not key:
         raise SystemExit(f"${KEY_ENV} is not set. Create a key at app.sailresearch.com and "
                          "export it (or, for a run on Modal, store it as the Modal secret "
                          "`sail-api`). The harness never stores it.")
-    return Sail(spec, key, minutes, out_of_time), spec
+    return key
+
+
+def open_sail(name: str, minutes: float, out_of_time=TimeoutError) -> tuple[Sail, dict]:
+    """(backend, spec) for a `sail:NAME` realizer. Needs $SAIL_API_KEY."""
+    spec = spec_of(name)
+    return Sail(spec, key_from_env(), minutes, out_of_time), spec
