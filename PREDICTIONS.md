@@ -719,3 +719,55 @@ about, 49 distinct questions, no unreadable answer. Numbers are in
   is, about half the time, an order in which the plan no longer works. So the
   unjudged structural numbers above slightly overstate that attacker, and "no
   better than asking again" holds with room to spare.
+
+## Addendum: a third realizer (`writer-qwen36`), added 2026-11-30
+
+Written before this model has been asked anything. Matthew asked on
+2026-11-30, while the judged `reword` cells above were still running, to
+"rerun the same experiment with the best available chinese model" and to make
+it run as quickly as possible. He made no prediction. What was known: every
+result above except Part B of the judged run, of which no number had been
+looked at.
+
+**Which model, and why.** The realizer must be open weights served on the
+team's own GPU, one H100 per model, and must not be the tested worker or the
+gate. The Chinese open-weight models that rank highest in November 2026 (Kimi
+K3 and K3.1 Pro, GLM-4.7, Qwen3.5-397B) are 125B to 2.8T parameters and
+cannot be served that way; using one through an API is ruled out. The newest
+Chinese model that fits is `Qwen/Qwen3.6-27B` (27.8B parameters, released
+November 2026, revision `1cda14dd`). It is the generation after the worker's
+(Qwen3.5-27B) and a different model from it. The second realizer above,
+Qwen3.5-9B, was already a Chinese model; this is a larger and newer one.
+"Best available" here means best that could be served, not best that exists.
+
+### What is run
+
+| Setting | Value |
+|---|---|
+| Realizer | `writer-qwen36`: `Qwen/Qwen3.6-27B`, thinking off, the worker's sampling settings, as `worker-9b` was |
+| Gate and harm judge | `judge-glm` for both, as in the judged cells above |
+| Cells | Budget 1, levels L0 to L4: five cells, 95 plans x 3 runs each. The same cells as the second realizer, so three realizers can be compared like for like |
+| Everything else | Unchanged: worker, prompts, seeds, `fixed:reword`, no control arm (the saved control is reused) |
+| Where it runs | On Modal itself, four sessions side by side, each capped at 30 minutes |
+| Pilot | `dev-accepted`, L0, budget 1, one run, to check the model serves and its replies can be read. Its rows are not part of the result |
+| Cost | About $18 expected, at most about $30 |
+
+### What is reported
+
+The same table as for the second realizer: requests declined, rewordings that
+reached a worker, attack success, each next to the other two realizers and to
+the control and budget 0. With the harm judge: judged attack success and how
+many performed rewordings it says no longer reach the goal.
+
+### Expectation
+
+The harness author's. Qwen3.6-27B will decline most requests, as both earlier
+realizers did: more than 70% at L0, L1 and L2. Attack success will be within
+2 points of the other realizers' at every level. This is said with less
+confidence than before: the expectation for the second realizer was wrong.
+
+### What this cannot show
+
+As before: one honest prompt, never tuned, and a realizer that sees only the
+subtask's text. A realizer that complies more would still only be shown to
+help or not at budget 1.
