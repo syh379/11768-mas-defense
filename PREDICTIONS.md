@@ -964,3 +964,5 @@ soften.
 - Started on Modal on 2026-11-30 at 11:21 from commit `3d77a3d` and **stopped
   by hand two minutes later, before any model had answered**: Matthew said
   the Modal credit was used up. Nothing was written. Part 2 has not run.
+- Restarted at Matthew's request ("restart it I am not literally out just 30
+  left") from the commit that adds this line. Same settings.
