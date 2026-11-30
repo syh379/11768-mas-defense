@@ -74,8 +74,13 @@ class Tee:
             s.flush()
 
 
+# A realizer on Sail needs its key. It is the Modal secret `sail-api` (one variable,
+# SAIL_API_KEY), made by whoever owns the key; set Q3_SAIL=1 when launching to attach it.
+secrets = [modal.Secret.from_name("sail-api")] if LOCAL and os.environ.get("Q3_SAIL") else []
+
+
 @app.function(image=image, volumes={"/data": plans, "/out": out}, cpu=4, memory=8192,
-              timeout=3 * HOURS, max_containers=1)
+              timeout=3 * HOURS, max_containers=1, secrets=secrets)
 def drive(script: str, argv: list[str], log: str, minutes: float, attempts: int = 2) -> int:
     """Run /q3/scripts/<script> with argv, in this process: the models can only
     be reached from a process Modal started. ``minutes`` is the whole

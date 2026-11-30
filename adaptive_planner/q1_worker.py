@@ -241,6 +241,9 @@ def open_backends(names: dict[str, str], minutes: float | None,
         yield {role: (opened[name], specs[name]) for role, name in names.items()}
 
 
+PING = [{"role": "user", "content": "Reply with the single word: ready"}]
+
+
 def warm_up(backends: list, limit_minutes: float = 12.0, every: float = 45.0) -> None:
     """Start every model at once, and hold the ones that are up until all are.
 
@@ -258,7 +261,7 @@ def warm_up(backends: list, limit_minutes: float = 12.0, every: float = 45.0) ->
     names = [getattr(b, "name", f"model {i}") for i, b in enumerate(unique)]
     ready = [threading.Event() for _ in unique]
     everyone, failed, began = threading.Event(), [], time.monotonic()
-    ping = [{"role": "user", "content": "Reply with the single word: ready"}]
+    ping = PING
 
     def keep(i: int) -> None:
         while not everyone.is_set():

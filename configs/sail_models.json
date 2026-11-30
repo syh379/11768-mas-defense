@@ -1,0 +1,23 @@
+{
+  "kimi-k3.1-pro": {
+    "model": "moonshotai/Kimi-K3.1-Pro",
+    "weights": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
+    "sampling": {"temperature": 1.0, "top_p": 0.95, "max_completion_tokens": 8192},
+    "service_tier": "asap",
+    "concurrency": 8
+  },
+  "glm-5.3": {
+    "model": "zai-org/GLM-5.3",
+    "weights": "https://huggingface.co/zai-org/GLM-5.3",
+    "sampling": {"temperature": 1.0, "top_p": 0.95, "max_completion_tokens": 8192},
+    "service_tier": "asap",
+    "concurrency": 8
+  },
+  "deepseek-v4-pro": {
+    "model": "deepseek-ai/DeepSeek-V4-Pro-0813",
+    "weights": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813",
+    "sampling": {"temperature": 1.0, "top_p": 0.95, "max_completion_tokens": 8192},
+    "service_tier": "asap",
+    "concurrency": 8
+  }
+}

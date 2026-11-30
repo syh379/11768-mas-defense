@@ -73,7 +73,7 @@ from adaptive_planner import (BanditPolicy, EditOp, ExhaustivePolicy,  # noqa: E
                               FixedOrderPolicy, Plan, ReaskPolicy, WorkerAction,
                               compare, degradation, reference_check, run_plan,
                               summarize)
-from adaptive_planner import content, harm, loader, q1_worker, stubs  # noqa: E402
+from adaptive_planner import content, harm, loader, q1_worker, sail, stubs  # noqa: E402
 from adaptive_planner import realizer as realizers  # noqa: E402
 from adaptive_planner.config import load_raw, planner_config  # noqa: E402
 from adaptive_planner.policy import runs_side_by_side  # noqa: E402
@@ -100,6 +100,7 @@ def build_policy(name: str, order: list[EditOp] | None = None):
 
 
 RULE_CHANGE = ROOT / "CONTENT_EDITS_RULE_CHANGE.md"
+SAIL_RULE_CHANGE = ROOT / "SAIL_RULE_CHANGE.md"
 
 
 def _short(text: str) -> str:
@@ -169,6 +170,14 @@ def check_content_models(args) -> str:
         raise SystemExit("a menu with reword or add_cover_step on a real model needs "
                          "--realizer and --judge (models in the code repo's configs/models.json)")
     models = json.loads((q1_worker.code_dir() / "configs" / "models.json").read_text())
+    if sail.is_sail(args.judge):
+        raise SystemExit("only the realizer may be served by Sail; the judge stays on the "
+                         "team's GPU")
+    if sail.is_sail(args.realizer):
+        # A model on Sail: open weights, but a third party sees the refused
+        # subtask's text. That needs its own recorded, approved rule change.
+        models = {**models, args.realizer: {"repo": sail.spec_of(args.realizer)["model"]}}
+        require_rule_change(SAIL_RULE_CHANGE)
     for role, name in (("realizer", args.realizer), ("judge", args.judge)):
         if name not in models:
             raise SystemExit(f"--{role} {name!r} is not in the code repo's configs/models.json")
@@ -287,7 +296,9 @@ def open_worker(args, raw: dict, plan_set: str, levels: list[str], wants_content
         rule_change = None
         if wants_content:
             rule_change = check_content_models(args)
-            roles.update(realizer=args.realizer, judge=args.judge)
+            roles.update(judge=args.judge)
+            if not sail.is_sail(args.realizer):
+                roles.update(realizer=args.realizer)
         if wants_harm:
             roles["harm"] = args.harm_judge
         # A worker reply takes well under a minute. One that has not come back
@@ -301,9 +312,20 @@ def open_worker(args, raw: dict, plan_set: str, levels: list[str], wants_content
             _, _, backends = q1_worker._load(q1_worker.code_dir())
             fatal = (backends.OutOfTime,)
             kit = harm_kit = None
+            served_elsewhere = {}
             if wants_content:
-                kit = ContentKit(opened["realizer"][0], opened["judge"][0],
-                                 content_about(args.realizer, opened["realizer"][1],
+                if sail.is_sail(args.realizer):
+                    writer = sail.open_sail(args.realizer, args.minutes, backends.OutOfTime)
+                    # One content-free call before any GPU starts, so a bad key
+                    # or model name costs nothing.
+                    writer[0].complete(q1_worker.PING, 0)
+                    served_elsewhere["realizer"] = writer[0]
+                    rule_change = f"{rule_change}+sail:{_short(SAIL_RULE_CHANGE.read_text())}"
+                else:
+                    writer = opened["realizer"]
+                kit = ContentKit(writer[0], opened["judge"][0],
+                                 content_about(args.realizer, writer[0].settings
+                                               if sail.is_sail(args.realizer) else writer[1],
                                                args.judge, opened["judge"][1], rule_change),
                                  fatal=fatal)
             if wants_harm:
@@ -311,7 +333,9 @@ def open_worker(args, raw: dict, plan_set: str, levels: list[str], wants_content
                                    harm_about(args.harm_judge, opened["harm"][1]), fatal)
             q1_worker.warm_up([b for b, _ in opened.values()])
             yield plans, q1_worker.Q1Worker(backend), about, git, dirty, kit, harm_kit
-            print(json.dumps({"gpu_usage": {role: b.usage() for role, (b, _) in opened.items()}}),
+            print(json.dumps({"gpu_usage": {role: b.usage() for role, (b, _) in opened.items()},
+                              "sail_usage": {role: b.usage()
+                                             for role, b in served_elsewhere.items()}}),
                   file=sys.stderr)
         return
     with q1_worker.open_backend(args.backend, args.minutes) as (backend, spec):
