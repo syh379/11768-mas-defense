@@ -215,7 +215,15 @@ def open_backends(names: dict[str, str], minutes: float | None,
         if call_limits and role in call_limits:
             limit_of[name] = min(call_limits[role], limit_of.get(name, call_limits[role]))
 
-    with modal.enable_output(), app.run():
+    from contextlib import ExitStack
+
+    with ExitStack() as session:
+        # Started from a laptop, this script starts the app and the app lives
+        # only as long as the script. Started by scripts/modal_remote.py the
+        # script is itself a function of the app, which is already running.
+        if modal.is_local():
+            session.enter_context(modal.enable_output())
+            session.enter_context(app.run())
         # Every download first: a model's time limit starts when its backend is
         # made, and must not run down while another model's weights arrive.
         for spec in specs.values():
