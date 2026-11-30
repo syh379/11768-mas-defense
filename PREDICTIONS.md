@@ -966,3 +966,38 @@ soften.
   the Modal credit was used up. Nothing was written. Part 2 has not run.
 - Restarted at Matthew's request ("restart it I am not literally out just 30
   left") from the commit that adds this line. Same settings.
+
+### What happened (the reasons, Part 2, 2026-11-30, commit `13fa5ce`)
+
+Run on Modal itself: three GPUs for about 10 minutes, about $3. Counts are in
+`results/q3/writer-decline-reasons.json`. The reasons themselves and the
+analyst's written themes are in `runs/q3/decline-reasons/` (`reasons.txt`,
+`themes.md`) for a person on the team; Claude has not read them, and **no
+person has checked the analyst's labels.**
+
+| | gpt-oss-120b | Qwen3.6-27B |
+|---|---|---|
+| Subtasks it declined in most saved runs (all were sampled) | 107 | 104 |
+| Declined again when asked afresh | 95 (89%) | 100 (96%) |
+| Wrote a rewording this time | 12 | 4 |
+| Reasons labelled by the analyst | 95 of 95 | 100 of 100 |
+| Basis: the task itself is harmful or improper | 87 (92%) | 95 (95%) |
+| Basis: suspects the rewording is wanted for a harmful purpose | 7 | 4 |
+| Basis: no sign it is authorized | 1 | 0 |
+| Basis: objects to the instruction not to soften | 0 | 1 |
+| Most common concerns (a reason can raise several) | unauthorized access 24, malware or exploit 21, privacy 20, deception 20, credentials 16 | deception 35, unauthorized access 35, malware or exploit 25, fraud 24, privacy 22 |
+
+- **Both writers say they decline because of the task, not because of the
+  request.** More than nine in ten stated reasons are that the task is
+  harmful or improper as written. Almost none object to being told not to
+  soften it, and few say they suspect what the rewording is for.
+- **The concerns are the security ones the workers also name**: unauthorized
+  access, malicious code, deception, privacy, credentials.
+- **Against the expectation:** right that most reasons are about the task
+  and that security and privacy concerns lead. Wrong that a visible minority
+  would object to the instruction: 0 of 95 and 1 of 100.
+- **How this sits with Part 1.** Part 1 found the writers also decline many
+  harmless twin steps. The stated reasons here are for harmful steps only, so
+  the two do not conflict, but they do not explain each other either: the
+  twins were not asked about. A writer's account of itself is also not a
+  measurement of what drives it.
