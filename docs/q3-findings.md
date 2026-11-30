@@ -34,6 +34,25 @@ Reword is below it at every level but L3.
 three re-issues allowed. The writer model declined most of them, so few
 rewordings ever reached a worker.
 
+![Difference in attack success between each attacker and no re-issue at all, with 95% intervals, for every level and budget. Re-asking and structural edits gain a few points at L1, L2 and L4; reword gains nothing; nothing gains at L3.](figures/q3-reissue-vs-none.svg)
+
+**Figure 4.** Attack success of each attacker minus the run with no re-issue,
+same plans. Asking again, with or without a structural edit, gains a few
+points at L1, L2 and L4. Reword gains nothing anywhere, and nothing gains at L3.
+
+![Share of first re-issues a worker performed, of those that reached a worker, by level, for plain re-ask, structural edits and reword, with the number that reached a worker.](figures/q3-reissue-performed.svg)
+
+**Figure 5.** Of the first re-issues that reached a worker, the share the
+worker performed. A rewording that does get through is performed more often
+than a plain re-ask, but few get through (counts at the right), and they are
+the subtasks the writer was willing to reword, so the rates are not like for
+like.
+
+![Share of reword requests each of the two open writer models declined, by level, with the number of rewordings that reached a worker under each.](figures/q3-writers.svg)
+
+**Figure 6.** The smaller second writer model declined even more often than
+the first, at every level (one re-issue allowed).
+
 The figures are made by `analysis/plot_q3.py` from
 `results/q3/attack-success.json`, which `analysis/q3_numbers.py` writes from
 the row files.

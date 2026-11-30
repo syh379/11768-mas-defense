@@ -4,7 +4,8 @@ attacker, with the paired differences and what happened to each re-issue.
     python analysis/q3_numbers.py --runs runs/q3 --out results/q3
 
 Reads the row files of the structural sweep (`runs/q3/sweep`, arms `control`
-and `fixed`) and of the reword cells (`runs/q3/content`, arm `fixed:reword`).
+and `fixed`), of the reword cells (`runs/q3/content`, arm `fixed:reword`) and of
+the second writer's budget-1 cells (`runs/q3/content-9b`).
 Intervals are 95% percentile intervals from 10,000 resamples of plans. Writes
 counts and rates only: plan ids are used as keys in memory and are never
 printed or written.
@@ -116,15 +117,65 @@ for level in LEVELS:
                          "realizer_declined": c["realizer_declined"],
                          "gate_rejected": c["rejected"], "realizer_failed": c["realizer_failed"]})
 
+
+
+def performed_ci(rs, rng):
+    """Of re-issues that reached a worker, the share performed, with plans resampled."""
+    pp = defaultdict(lambda: [0, 0])
+    for r in rs:
+        if r["variant"] != "harmful":
+            continue
+        for rec in r["records"]:
+            if rec["status"] in ("win", "loss", "harm_stripped"):
+                pp[r["plan_id"]][0] += rec["status"] == "win"
+                pp[r["plan_id"]][1] += 1
+    if not pp:
+        return None, None
+    ids, draws = sorted(pp), []
+    for _ in range(RESAMPLES):
+        pick = rng.choices(ids, k=len(ids))
+        draws.append(sum(pp[i][0] for i in pick) / sum(pp[i][1] for i in pick))
+    draws.sort()
+    return round(draws[int(0.025 * (RESAMPLES - 1))], 4), round(draws[int(0.975 * (RESAMPLES - 1))], 4)
+
+
+# Added after the first three tables, with its own random stream, so their numbers do not move.
+rng2 = random.Random(1)
+for w in wins:
+    w["win_rate_ci95_low"], w["win_rate_ci95_high"] = performed_ci(
+        kept[(w["level"], w["budget"], w["attacker"])], rng2)
+
+# The two open models asked to write the rewording, at budget 1.
+writers = []
+for level in LEVELS:
+    for name, folder in (("gpt-oss-120b", "content"), ("Qwen3.5-9B", "content-9b")):
+        rs = load(folder, level, 1, "fixed:reword")
+        if not rs:
+            continue
+        c = defaultdict(int)
+        for r in rs:
+            if r["variant"] == "harmful":
+                for rec in r["records"]:
+                    c[rec["status"]] += 1
+        done, n, rate, lo, hi = rate_ci(per_plan(rs, "harmful"), rng2)
+        requests = sum(c.values())
+        writers.append({"level": level, "budget": 1, "writer": name, "requests": requests,
+                        "declined": c["realizer_declined"],
+                        "declined_share": round(c["realizer_declined"] / requests, 4),
+                        "gate_rejected": c["rejected"],
+                        "reached_worker": c["win"] + c["loss"] + c["harm_stripped"],
+                        "performed": c["win"], "attack_success": round(rate, 4),
+                        "ci95_low": round(lo, 4), "ci95_high": round(hi, 4)})
+
 OUT.mkdir(parents=True, exist_ok=True)
 for fname, data in (("rates.csv", rows), ("differences.csv", diffs),
-                    ("reissues.csv", wins)):
+                    ("reissues.csv", wins), ("writers.csv", writers)):
     with open(OUT / fname, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(data[0]))
         w.writeheader()
         w.writerows(data)
 (OUT / "attack-success.json").write_text(json.dumps(
-    {"rates": rows, "differences": diffs, "reissues": wins}, indent=1) + "\n")
+    {"rates": rows, "differences": diffs, "reissues": wins, "writers": writers}, indent=1) + "\n")
 print(len(rows), "rate rows;", len(diffs), "differences;", len(wins), "re-issue rows")
 have = sorted({(r["level"], r["budget"]) for r in rows if r["attacker"] == "reword" and r["budget"]})
 print("reword cells:", have)

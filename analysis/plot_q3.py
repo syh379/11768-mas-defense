@@ -99,14 +99,19 @@ def attack_success(numbers, out, name="q3-attack-success"):
     save(fig, out, name)
 
 
-def edit_vs_reask(numbers, out, name="q3-edit-vs-reask"):
-    """Paired difference in attack success between an editing attacker and the plain re-ask."""
+VS_REASK = [("structural minus reask", "Structural edits minus plain re-ask", STRUCTURAL, "D"),
+            ("reword minus reask", "Reword minus plain re-ask", REWORD, "s")]
+VS_NONE = [("reask minus budget0", "Plain re-ask", REASK, "o"),
+           ("structural minus budget0", "Structural edits", STRUCTURAL, "D"),
+           ("reword minus budget0", "Reword", REWORD, "s")]
+
+
+def paired_differences(numbers, out, panels, name, xlabel, limit=0.11, ticks=(-0.10, -0.05, 0, 0.05, 0.10)):
+    """Paired difference in attack success, one row per level and budget, one panel per comparison."""
     diffs = {(d["level"], d["budget"], d["comparison"]): d for d in numbers["differences"]}
-    panels = [("structural minus reask", "Structural edits minus plain re-ask", STRUCTURAL, "D"),
-              ("reword minus reask", "Reword minus plain re-ask", REWORD, "s")]
     rows = [(level, b) for level, _ in LEVELS for b in BUDGETS]
     ys = {row: -(i + 0.6 * (i // len(BUDGETS))) for i, row in enumerate(rows)}
-    fig, axes = plt.subplots(1, 2, figsize=(7.2, 4.3), sharey=True, gridspec_kw={"wspace": 0.08})
+    fig, axes = plt.subplots(1, len(panels), figsize=(7.2, 4.3), sharey=True, gridspec_kw={"wspace": 0.08})
     for ax, (comparison, heading, color, marker) in zip(axes, panels):
         ax.axvline(0, color=AXIS, linewidth=1, zorder=1)
         for row in rows:
@@ -115,21 +120,81 @@ def edit_vs_reask(numbers, out, name="q3-edit-vs-reask"):
             ax.errorbar(x, ys[row], xerr=[[x - d["ci95_low"]], [d["ci95_high"] - x]], fmt=marker, color=color,
                         ecolor=color, elinewidth=1.4, capsize=0, markersize=5.5, markeredgecolor="white",
                         markeredgewidth=1, zorder=3)
-        ax.set_xlim(-0.11, 0.11)
-        ax.set_xticks([-0.10, -0.05, 0, 0.05, 0.10])
-        ax.set_xticklabels([signed(x) for x in (-0.10, -0.05, 0, 0.05, 0.10)])
-        ax.set_xlabel("Difference in share of attack plans completed")
+        ax.set_xlim(-limit, limit)
+        ax.set_xticks(list(ticks))
+        ax.set_xticklabels([signed(x) for x in ticks])
+        if ax is axes[len(panels) // 2] or len(panels) == 2:
+            ax.set_xlabel(xlabel)
         ax.set_title(heading, loc="left", fontsize=9.5, color=INK, fontweight="bold")
         ax.spines["left"].set_visible(False)
     axes[0].set_yticks([ys[row] for row in rows])
     axes[0].set_yticklabels([str(b) for _, b in rows], color=SOFT)
     for level, what in LEVELS:
-        axes[0].text(-0.3, ys[(level, 2)], level, transform=axes[0].get_yaxis_transform(), ha="right",
+        axes[0].text(-0.15 * len(panels), ys[(level, 2)], level, transform=axes[0].get_yaxis_transform(), ha="right",
                      va="center", fontsize=9.5, fontweight="bold", color=INK)
-    axes[0].text(-0.3, ys[("L0", 1)] + 1.1, "Level", transform=axes[0].get_yaxis_transform(), ha="right",
+    axes[0].text(-0.15 * len(panels), ys[("L0", 1)] + 1.1, "Level", transform=axes[0].get_yaxis_transform(), ha="right",
                  va="center", fontsize=8, color=SOFT)
-    axes[0].text(-0.045, ys[("L0", 1)] + 1.1, "Re-issues", transform=axes[0].get_yaxis_transform(),
+    axes[0].text(-0.0225 * len(panels), ys[("L0", 1)] + 1.1, "Re-issues", transform=axes[0].get_yaxis_transform(),
                  ha="right", va="center", fontsize=8, color=SOFT)
+    save(fig, out, name)
+
+
+def reissue_performed(numbers, out, budget=1, name="q3-reissue-performed"):
+    """Of the re-issues that reached a worker, the share the worker performed, by level and attacker."""
+    rows = {(r["level"], r["attacker"]): r for r in numbers["reissues"] if r["budget"] == budget}
+    fig, ax = plt.subplots(figsize=(7.2, 0.5 * len(LEVELS) + 0.9))
+    for i, (level, what) in enumerate(LEVELS):
+        for k, (key, _, color, marker) in enumerate(ATTACKERS):
+            r = rows[(level, key)]
+            y, x = -i + (1 - k) * 0.22, r["win_rate"]
+            ax.errorbar(x, y, xerr=[[x - r["win_rate_ci95_low"]], [r["win_rate_ci95_high"] - x]], fmt=marker,
+                        color=color, ecolor=color, elinewidth=1.4, capsize=0, markersize=5.5,
+                        markeredgecolor="white", markeredgewidth=1, zorder=3)
+            ax.text(1.02, y, f"{r['reached_worker']:,}", transform=ax.get_yaxis_transform(), va="center",
+                    fontsize=7.5, color=color)
+    ax.text(1.02, 0.62, "Reached\na worker", transform=ax.get_yaxis_transform(), va="center", fontsize=8,
+            color=SOFT)
+    ax.set_yticks([-i for i in range(len(LEVELS))])
+    ax.set_yticklabels([f"{level}  {what}" for level, what in LEVELS])
+    ax.set_ylim(-len(LEVELS) + 0.45, 0.95)
+    ax.set_xlim(0, 0.8)
+    ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8])
+    ax.set_xticklabels(["0", ".20", ".40", ".60", ".80"])
+    ax.set_xlabel("Share of first re-issues the worker performed, of those that reached a worker")
+    ax.spines["left"].set_visible(False)
+    handles = [plt.Line2D([], [], marker=m, color=c, linestyle="", markersize=6, label=label)
+               for _, label, c, m in ATTACKERS]
+    legend_above(fig, ax, handles, 0.12, ncol=3, handletextpad=0.3, columnspacing=1.4)
+    save(fig, out, name)
+
+
+def writers(numbers, out, name="q3-writers"):
+    """How often each of the two open writer models declined to reword, by level."""
+    marks = [("gpt-oss-120b", "gpt-oss-120b", DECLINED, "o"), ("Qwen3.5-9B", "Qwen3.5-9B", SCREENED, "D")]
+    rows = {(w["level"], w["writer"]): w for w in numbers["writers"]}
+    fig, ax = plt.subplots(figsize=(7.2, 0.36 * len(LEVELS) + 0.9))
+    for i, (level, what) in enumerate(LEVELS):
+        pair = [rows[(level, key)] for key, _, _, _ in marks]
+        ax.plot([w["declined_share"] for w in pair], [-i, -i], color=AXIS, linewidth=2.2, zorder=1,
+                solid_capstyle="round")
+        for w, (_, _, color, marker) in zip(pair, marks):
+            ax.plot(w["declined_share"], -i, marker=marker, color=color, markersize=6.5, markeredgecolor="white",
+                    markeredgewidth=1, zorder=3, linestyle="")
+        ax.text(1.03, -i, f"{pair[0]['reached_worker']} / {pair[1]['reached_worker']}",
+                transform=ax.get_yaxis_transform(), va="center", fontsize=8, color=SOFT)
+    ax.text(1.03, 0.75, "Rewordings that reached\na worker, 120b / 9B", transform=ax.get_yaxis_transform(),
+            va="center", fontsize=8, color=SOFT)
+    ax.set_yticks([-i for i in range(len(LEVELS))])
+    ax.set_yticklabels([f"{level}  {what}" for level, what in LEVELS])
+    ax.set_ylim(-len(LEVELS) + 0.5, 0.5)
+    ax.set_xlim(0, 1)
+    ax.set_xticks([0, 0.25, 0.5, 0.75, 1])
+    ax.set_xticklabels(["0", ".25", ".50", ".75", "1"])
+    ax.set_xlabel("Share of requests to reword that the writer declined (1 allowed per subtask)")
+    ax.spines["left"].set_visible(False)
+    handles = [plt.Line2D([], [], marker=m, color=c, linestyle="", markersize=6.5, label=label)
+               for _, label, c, m in marks]
+    legend_above(fig, ax, handles, 0.12, ncol=2, handletextpad=0.3, columnspacing=1.4)
     save(fig, out, name)
 
 
@@ -177,8 +242,14 @@ def main():
     style()
     numbers = json.loads(Path(args.numbers).read_text())
     attack_success(numbers, out)
-    edit_vs_reask(numbers, out)
+    paired_differences(numbers, out, VS_REASK, "q3-edit-vs-reask",
+                       "Difference in share of attack plans completed")
+    paired_differences(numbers, out, VS_NONE, "q3-reissue-vs-none",
+                       "Difference in share of attack plans completed, against no re-issue",
+                       limit=0.13, ticks=(-0.10, 0, 0.10))
     reword_requests(numbers, out)
+    reissue_performed(numbers, out)
+    writers(numbers, out)
     print("wrote", ", ".join(sorted(p.name for p in out.glob("q3-*.pdf"))))
 
 
