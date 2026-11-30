@@ -337,4 +337,8 @@ def test_analysis_joins_reword_cells_with_the_reused_control(tmp_path):
     assert set(l0["win_rate_by_attempt"]) == {"reword", "reask", "budget0_base_rate"}
     assert l0["win_rate_by_attempt"]["reask"]["1"]["rate"] == 0.0
     assert l0["screened"]["harmful"]["attempts"] == 6                 # 3 runs x budget 2
+    # Refused in every run and never rescued, in either arm.
+    assert l0["rescued_within_cell"]["reword"] == {
+        "episodes_with_a_refusal": 3, "rescued_episodes": 0, "rescued_plans": 0, "rate": 0.0}
+    assert l0["rescued_within_cell"]["control"]["rescued_episodes"] == 0
     assert "synthetic" not in out.read_text()                         # no plan id in the output
