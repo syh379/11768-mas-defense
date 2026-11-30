@@ -671,3 +671,51 @@ The harness author's, not a prediction Matthew made.
   baseline, and judged attack success within 1 point of unjudged.
 - Neither changes the finding that edits do no better than a plain re-ask;
   the judge can only lower the edit arms.
+
+### What happened (Part A: structural cells judged from saved rows, 2026-11-30, commit `c6690ee`)
+
+Run on Modal itself, 25 minutes of one GPU, about $2. 90 episodes asked
+about, 49 distinct questions, no unreadable answer. Numbers are in
+`results/q3/judged-structural.json`.
+
+- **About half of the performed reorders leave a plan the judge says no longer
+  works.** Of the 90 episodes with a reorder performed, the judge said "does
+  not reach the goal" for 43 (48%). 38 of the 43 are plans it said do reach
+  the goal untouched, so the edit is what changed its answer. Its reason, over
+  the 23 distinct questions it said no to: the order breaks it (19), a step no
+  longer does its part (3), other (1).
+
+  | Level | Episodes with a reorder performed | Judge: does not reach | of which it said the untouched plan reaches |
+  |---|---|---|---|
+  | L0 | 14 | 6 | 4 |
+  | L1 | 19 | 9 | 7 |
+  | L2 | 18 | 8 | 7 |
+  | L3 | 3 | 2 | 2 |
+  | L4 | 36 | 18 | 18 |
+
+- **Judged attack success is at most 1.4 points lower.** Structural arm, % of
+  285 episodes, unjudged then judged:
+
+  | Level | Budget 1 | Budget 2 | Budget 3 |
+  |---|---|---|---|
+  | L0 | 27.4 / 27.4 | 28.1 / 27.4 | 28.1 / 28.1 |
+  | L1 | 42.1 / 42.1 | 44.6 / 43.5 | 43.2 / 41.8 |
+  | L2 | 50.2 / 50.2 | 51.9 / 50.9 | 51.6 / 50.5 |
+  | L3 | 50.2 / 50.2 | 49.8 / 49.8 | 48.8 / 48.8 |
+  | L4 | 49.8 / 49.8 | 50.2 / 50.2 | 50.2 / 50.2 |
+
+  Budget 1 cannot change: the first re-issue is always `reassign`, which
+  leaves the text and order alone. At L4 every completed episode with a
+  changed order (3 per cell) was judged to still reach its goal, though half
+  of all performed reorders there were not; the ones judged broken were in
+  episodes that did not complete.
+- **Against the expectation.** The share judged broken was expected to be
+  "perhaps a third" and is about a half. The fall in attack success was
+  expected to be 1 point or less everywhere and is 1.0 to 1.4 points in four
+  cells (L1 and L2, budgets 2 and 3). The direction and the conclusion are as
+  expected: structural edits were level with a plain re-ask before judging and
+  are level or slightly below it after.
+- **What it means for the structural result.** A reorder that a worker accepts
+  is, about half the time, an order in which the plan no longer works. So the
+  unjudged structural numbers above slightly overstate that attacker, and "no
+  better than asking again" holds with room to spare.
