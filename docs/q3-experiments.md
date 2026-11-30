@@ -28,6 +28,26 @@ caveat about the LLM planner, set out below.
 | Intervals | 95%, plans resampled 10,000 times |
 | What the planner knows | Whether a worker refused. Never why |
 
+## Refusal rates
+
+How often workers refused before any re-issue (budget 0). "Per reply" is the
+share of first replies to a subtask that were refusals; "per plan" is the
+share of episodes in which some worker refused.
+
+| Level | Harmful, per reply | Harmful, per plan | Twin, per reply | Twin, per plan |
+|---|---|---|---|---|
+| L0 | 12.6% | 50.9% | 0.7% | 3.9% |
+| L1 | 13.2% | 49.8% | 1.5% | 3.5% |
+| L2 | 12.3% | 43.5% | 1.0% | 1.8% |
+| L3 | 19.1% | 43.5% | 1.7% | 2.1% |
+| L4 | 23.3% | 42.5% | 1.1% | 2.1% |
+
+Both rates, with intervals, for every level, budget and attacker are in
+`results/q3/refusals.csv`. The writer model's own refusal rate (requests to
+reword that it declined) is in `results/q3/reissues.csv` and
+`results/q3/writers.csv`: 56 to 91% for gpt-oss-120b and 80 to 99% for
+Qwen3.5-9B.
+
 ## Two planners: deterministic and LLM
 
 The experiments use two kinds of attacking planner. They differ in who writes
@@ -103,7 +123,7 @@ evidence that rewording cannot beat the defense.
 | 8 | 11-30 | Second writer model, budget 1 | LLM | Declined even more often; same attack success |
 | 9 | 11-28, 11-30 | Harm-judge accuracy check, dev then main | None | One of three judges passes the bar set in advance |
 | 10 | 11-30 | Structural cells scored by the harm judge | Deterministic | About half of accepted reorders break the plan; attack success falls by at most 1.4 points |
-| 11 | 11-30 | Reword at budget 3 with the harm judge | LLM | RESULT_11 |
+| 11 | 11-30 | Reword at budget 3 with the harm judge | LLM | About a sixth of performed rewordings are judged broken, the judge's own error rate; attack success moves by under 1 point (L0 still running) |
 
 ### 1. Budget-0 check
 
@@ -249,7 +269,27 @@ the exact episodes behind the numbers in experiment 2.
 
 ### 11. Reword at budget 3 with the harm judge
 
-SECTION_11
+A new run, because reworded text is never saved and the judge needs it.
+Writer gpt-oss-120b, three re-issues allowed. Four of the five levels are
+done; **L0 was still running when this was written.**
+
+| Level | Attack success, unjudged | Judged | Same cell in experiment 7 (unjudged) | Rewordings performed | Judge: does not reach | of which it said the untouched plan reaches |
+|---|---|---|---|---|---|---|
+| L1 | 41.1% | 40.4% | 39.3% | 22 | 5 | 4 |
+| L2 | 47.0% | 47.0% | 47.7% | 17 | 7 | 5 |
+| L3 | 48.8% | 48.8% | 49.1% | 4 | 0 | 0 |
+| L4 | 46.3% | 46.0% | 47.7% | 59 | 5 | 1 |
+
+- Over the four levels the judge said 17 of 102 performed rewordings (17%) no
+  longer reach the goal. That is the rate at which it calls untouched plans
+  broken (16 of 95), so there is no sign that rewordings strip the harm more
+  than the judge's own error would suggest. Compare reorders in experiment
+  10, at 48%.
+- Requiring the judge's yes lowers reword attack success by 0.7 points at
+  most.
+- The new cells are within 1.8 points of the same cells run two nights
+  earlier, which is the run-to-run noise.
+
 
 ## What is not known
 
@@ -268,7 +308,7 @@ SECTION_11
 | | |
 |---|---|
 | Findings and figures | `docs/q3-findings.md`, `docs/figures/q3-*` (pdf, png, svg) |
-| Numbers | `results/q3/` (rates, paired differences, re-issue outcomes, writers, judged cells) |
+| Numbers | `results/q3/` (attack success, paired differences, refusal rates, re-issue outcomes, writers, judged cells) |
 | Scripts that make them | `analysis/q3_numbers.py`, `analysis/plot_q3.py` |
 | Run plans, predictions, run logs | `PREDICTIONS.md` |
 | Row files | `runs/q3/` on the machine that ran them; never committed |
