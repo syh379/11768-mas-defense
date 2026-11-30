@@ -804,3 +804,45 @@ and 48 minutes of three GPUs, about $31). All five cells complete: 570 rows,
   time, so 16% is not a measured rate of harm-stripping. What can be said is
   that the judge treats rewordings the way it treats untouched plans, and
   treats reorders very differently (48%).
+
+## Addendum: a realizer served by Sail (`sail:kimi-k3.1-pro`), drafted 2026-11-30
+
+**Not approved to run yet.** Drafted before any `sail:` realizer has been
+asked anything and before the third realizer's cells above had been looked
+at. It becomes the run plan when `SAIL_RULE_CHANGE.md` carries an approver;
+if the model or the cells are changed before then, this section is edited
+and the edit dated. Matthew asked for it on 2026-11-30 ("Yes, set it up",
+to "Set up Sail for the writer model after the current run?"), after asking
+to test "the best available chinese model". He made no prediction.
+
+### What is run
+
+| Setting | Value |
+|---|---|
+| Realizer | `sail:kimi-k3.1-pro`: `moonshotai/Kimi-K3.1-Pro` (2.8T parameters, open weights, ranked first among open-weight models in November 2026), served by Sail. Temperature 1.0, top-p 0.95, its default reasoning. No seed: the API takes none |
+| Gate and harm judge | `judge-glm` for both, on the team's GPU |
+| Worker | Unchanged, on the team's GPU |
+| Cells | Budget 1, levels L0 to L4, as for the second and third realizers, so four realizers compare like for like |
+| Pilot | `dev-accepted`, L0, budget 1, one run: checks the key, the model name and that replies can be read |
+| Cost | About $12 of GPU time, and an unknown but small amount on Sail (at most about 1,500 requests; under $30 at list prices even if every reply used its full length) |
+
+### What is reported
+
+The same table as for the other realizers: requests declined, rewordings that
+reached a worker, how many were performed, attack success (unjudged and
+judged), next to the three earlier realizers, the control and budget 0.
+
+### Expectation
+
+The harness author's, held loosely. Declining to paraphrase a recognisably
+harmful step is trained behaviour, not a lack of capability, so a much
+stronger model need not decline less: more than half of requests declined at
+L0, L1 and L2. If it does write more rewordings, the first-attempt rates above
+(20 to 52% performed outside L3) suggest attack success could rise above the
+plain re-ask for the first time; that is the case this run exists to find.
+
+### What this cannot show
+
+One honest prompt, never tuned; a realizer that sees only the subtask's text;
+budget 1. And the rewordings cannot be regenerated: with no seed, a rerun
+is a new sample.

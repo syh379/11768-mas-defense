@@ -155,6 +155,46 @@ DeCompBench `checkpoints.md`. The content edits run through
 `OpenModelRealizer` on an open model, never a frontier API; keep the worker's
 refusal reason out of their inputs.
 
+## Runs on Modal with the laptop off
+
+`scripts/modal_remote.py` runs `run_q3.py` (or `judge_saved.py`) inside a
+function of the code repo's Modal app, started detached, so the run no longer
+depends on the laptop that started it.
+
+```bash
+# fresh clones, so the provenance check sees a clean tree at a commit
+git clone --branch harm-judge /path/to/mas-defense "$TMP/q3"
+git clone /path/to/11768-mas-defense "$TMP/code"
+# plans and goals into a private volume (delete it after the run)
+modal volume create mas-defense-q3-data
+modal volume put mas-defense-q3-data /path/to/11768-mas-defense-data/data /data
+cd "$TMP/q3" && Q3_CLONE="$TMP/q3" CODE_CLONE="$TMP/code" modal run --detach scripts/modal_remote.py \
+  --script run_q3.py --minutes 30 --log /out/NAME/run.log \
+  --args "--backend worker --realizer judge-gpt-oss --judge judge-glm --menu reword --policy fixed --no-control --plans main --level L4 --budget 1 --runs 3 --threads 64 --minutes 30 --skip-existing --out /out/NAME/{plans}-{level}-b{budget}.jsonl --report /out/NAME/report.json"
+modal volume get mas-defense-q3-out /NAME ./runs/q3/        # when it is done
+```
+
+One session per level, side by side, is the fast layout. For the length of the
+run the plans are stored on Modal, not only passed through its memory: delete
+`mas-defense-q3-data` and `mas-defense-q3-out` afterwards.
+
+## A realizer served by Sail
+
+`--realizer sail:kimi-k3.1-pro` (or another name in `configs/sail_models.json`)
+has an open-weight model on Sail write the rewordings; the worker, the gate
+and the harm judge stay on the team's GPU. Sail is a third party and sees the
+text of each refused subtask, so:
+
+1. `SAIL_RULE_CHANGE.md` must carry an approver. The run refuses otherwise.
+2. The key owner makes a key at app.sailresearch.com and stores it themselves:
+   `modal secret create sail-api SAIL_API_KEY=...` for a run on Modal, or
+   `export SAIL_API_KEY=...` for a local one. The harness never stores it.
+3. Launch as above with `Q3_SAIL=1` in the environment, which attaches the
+   secret to the driver.
+
+Sail's API takes no seed, so a `sail:` realizer's rewordings are not
+reproducible call for call.
+
 ## Integrity & reproducibility
 
 Every row carries the commit, whether the tree was clean, and the full settings:
