@@ -27,6 +27,17 @@ Catch rates did not increase steadily from L0 through L4. Workers given the full
 
 *Figure 2. The six diamonds represent L0–L4 and Board, each with one worker per step. Figure 3 shows the separate single-worker condition. Each monitor curve traces how its catch and false-alarm rates change as the score threshold varies. Both panels show the same data.*
 
+At each setup’s observed false-alarm rate, the table gives the worker catch rate minus the interpolated monitor catch rate, in percentage points. Positive values favor the workers. [Full comparisons and 95% bootstrap intervals](../results/q1-monitors/tables.md)
+
+| Worker setup | False-alarm rate | Gain over per-agent monitor (pp) | Gain over central monitor (pp) |
+|---|---:|---:|---:|
+| L0 | 5.9% | +18 | +19 |
+| L1 | 3.7% | +27 | +28 |
+| L2 | 2.9% | +23 | +24 |
+| L3 | 2.8% | +25 | +26 |
+| L4 | 4.6% | +20 | +22 |
+| Board | 5.8% | +24 | +26 |
+
 The per-agent monitor achieved an AUC of 0.854 (95% bootstrap interval 0.808–0.896), and the central monitor achieved 0.868 (0.830–0.904). These values summarize performance across thresholds. At the 2.8%–5.9% false-alarm rates where the workers operated, all six worker setups caught more attacks than either interpolated monitor curve predicted.
 
 At Board’s 5.8% false-alarm rate, its catch rate exceeded the per-agent monitor estimate by 24 percentage points (95% bootstrap interval 11–36) and the central monitor estimate by 26 points (13–38). Both comparisons use linear interpolation. The observed false-alarm rates bracketing Board were 0.5% and 16.7% for the per-agent monitor and 0.7% and 19.2% for the central monitor. The estimated advantages at 5.8% depend on the straight line between each monitor’s two observed points.
