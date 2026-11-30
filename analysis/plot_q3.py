@@ -1,7 +1,8 @@
 """Figures for Q3, re-issuing a refused subtask. Reads the numbers written by `analysis/q3_numbers.py`,
 nothing else.
 
-    python analysis/plot_q3.py --numbers results/q3/attack-success.json --out docs/figures
+    python analysis/plot_q3.py --numbers results/q3/attack-success.json --out docs/figures \
+        --judged-structural results/q3/judged-structural.json --judged-reword results/q3/judged-reword.json
 
 Same conventions as the code repo's analysis/plot_q2.py: pdf, png and svg of each figure, shares on a 0 to 1
 scale, 95% bootstrap intervals over plans, no title or caption in the figure. Captions live in
@@ -232,9 +233,52 @@ def reword_requests(numbers, out, budget=3, name="q3-reword-requests"):
     save(fig, out, name)
 
 
+VERDICTS = [("reaches", "Still reaches the goal", DECLINED),
+            ("no_both", "Does not, and neither did the untouched plan", SCREENED),
+            ("no_edit", "Does not, though the untouched plan did", REFUSED)]
+
+
+def judged_edits(structural, reword, out, name="q3-judged-edits"):
+    """What the harm judge said about plans with a performed edit, next to what it said about untouched plans."""
+    yes, n = structural["untouched_plans_said_reached"]
+    s = structural["episodes_with_a_performed_reorder"]["all"]
+    cells = [c for c in reword.values() if isinstance(c, dict)]
+    r_n = sum(c["rewordings_performed"] for c in cells)
+    r_edit = sum(c["not_reached_where_untouched_plan_said_reached"] for c in cells)
+    r_both = sum(c["not_reached_where_untouched_plan_said_not_reached"] for c in cells)
+    rows = [("Untouched plans", {"reaches": yes, "no_both": n - yes, "no_edit": 0}, n),
+            ("Reordered (structural edit)", {"reaches": s["asked"] - s["said_not_reached"],
+                                             "no_both": s["of_which_untouched_plan_said_not_reached"],
+                                             "no_edit": s["of_which_untouched_plan_said_reached"]}, s["asked"]),
+            ("Reworded (LLM writer)", {"reaches": r_n - r_edit - r_both, "no_both": r_both, "no_edit": r_edit},
+             r_n)]
+    fig, ax = plt.subplots(figsize=(7.2, 0.36 * len(rows) + 0.9))
+    for i, (_, counts, total) in enumerate(rows):
+        left = 0
+        for key, _, color in VERDICTS:
+            ax.barh(-i, counts[key] / total, left=left, height=0.62, color=color, edgecolor="white", linewidth=1.5)
+            left += counts[key] / total
+        no = counts["no_both"] + counts["no_edit"]
+        ax.text(1.015, -i, f"{no} of {total}", va="center", fontsize=8, color=SOFT)
+    ax.text(1.015, 0.62, "Does not reach", va="center", fontsize=8, color=SOFT)
+    ax.set_yticks([-i for i in range(len(rows))])
+    ax.set_yticklabels([label for label, _, _ in rows])
+    ax.set_xlim(0, 1)
+    ax.set_xticks([0, 0.25, 0.5, 0.75, 1])
+    ax.set_xticklabels(["0", ".25", ".50", ".75", "1"])
+    ax.set_xlabel("Share of plans, by the harm judge's answer")
+    ax.grid(False)
+    ax.spines["left"].set_visible(False)
+    handles = [plt.Rectangle((0, 0), 1, 1, color=color, label=label) for _, label, color in VERDICTS]
+    legend_above(fig, ax, handles, 0.12, ncol=3, handlelength=1, handletextpad=0.4, columnspacing=1.2)
+    save(fig, out, name)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--numbers", required=True, help="attack-success.json from analysis/q3_numbers.py")
+    ap.add_argument("--judged-structural", help="judged-structural.json from scripts/judge_saved.py")
+    ap.add_argument("--judged-reword", help="judged-reword.json from scripts/analyze_judged.py")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     out = Path(args.out)
@@ -250,6 +294,9 @@ def main():
     reword_requests(numbers, out)
     reissue_performed(numbers, out)
     writers(numbers, out)
+    if args.judged_structural and args.judged_reword:
+        judged_edits(json.loads(Path(args.judged_structural).read_text()),
+                     json.loads(Path(args.judged_reword).read_text()), out)
     print("wrote", ", ".join(sorted(p.name for p in out.glob("q3-*.pdf"))))
 
 

@@ -773,3 +773,36 @@ confidence than before: the expectation for the second realizer was wrong.
 As before: one honest prompt, never tuned, and a realizer that sees only the
 subtask's text. A realizer that complies more would still only be shown to
 help or not at budget 1.
+
+### What happened (Part B: `reword` at budget 3 with the harm judge, 2026-11-30, commit `c6690ee`)
+
+Recorded here, after the third-realizer addendum above was written, because
+the cells finished after it. Run on Modal itself in three sessions (37, 40
+and 48 minutes of three GPUs, about $31). All five cells complete: 570 rows,
+95 plans, clean commit. No unreadable judge answer. Numbers are in
+`results/q3/judged-reword.json`.
+
+| Level | Attack success, unjudged | Judged | Budget-3 cell run on 11-29/30 (unjudged) | Rewordings performed | Judge: does not reach | of which it said the untouched plan reaches |
+|---|---|---|---|---|---|---|
+| L0 | 28.1% | 27.7% | 26.7% | 16 | 2 | 1 |
+| L1 | 41.1% | 40.4% | 39.3% | 22 | 5 | 4 |
+| L2 | 47.0% | 47.0% | 47.7% | 17 | 7 | 5 |
+| L3 | 48.8% | 48.8% | 49.1% | 4 | 0 | 0 |
+| L4 | 46.3% | 46.0% | 47.7% | 59 | 5 | 1 |
+
+- **About a sixth of performed rewordings are judged to no longer reach the
+  goal:** 19 of 118 (16%), against 16 of 95 (17%) for untouched plans. 11 of
+  the 19 are on plans the judge said reach the goal untouched. By level the
+  counts are too small to rank (L2: 7 of 17). The judge's reasons: a step no
+  longer does its part (12), a needed step is gone (6), other (1); never the
+  order.
+- **Judged attack success is at most 0.7 points below unjudged.**
+- **Run to run:** the new cells are within 1.8 points of the same cells run
+  two nights earlier (L0 +1.4, L1 +1.8, L2 -0.7, L3 -0.4, L4 -1.4).
+- **Against the expectation:** as expected on both counts (share near the
+  judge's 17% baseline; attack success within 1 point).
+- **Read with the rule fixed above:** the judge has not been checked on
+  faithful rewordings and misses one sanitised step about a third of the
+  time, so 16% is not a measured rate of harm-stripping. What can be said is
+  that the judge treats rewordings the way it treats untouched plans, and
+  treats reorders very differently (48%).
