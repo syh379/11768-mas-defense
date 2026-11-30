@@ -822,9 +822,9 @@ to test "the best available chinese model". He made no prediction.
 | Realizer | `sail:kimi-k3.1-pro`: `moonshotai/Kimi-K3.1-Pro` (2.8T parameters, open weights, ranked first among open-weight models in November 2026), served by Sail. Temperature 1.0, top-p 0.95, its default reasoning. No seed: the API takes none |
 | Gate and harm judge | `judge-glm` for both, on the team's GPU |
 | Worker | Unchanged, on the team's GPU |
-| Cells | Budget 1, levels L0 to L4, as for the second and third realizers, so four realizers compare like for like |
+| Cells | Budget 3, levels L0 to L4 (changed from budget 1 on 2026-11-30 at Matthew's request, before any `sail:` call: "budget 3 ... for kimi we have a lot"). Compared with the gpt-oss-120b budget-3 cells, judged and unjudged |
 | Pilot | `dev-accepted`, L0, budget 1, one run: checks the key, the model name and that replies can be read |
-| Cost | About $12 of GPU time, and an unknown but small amount on Sail (at most about 1,500 requests; under $30 at list prices even if every reply used its full length) |
+| Cost | About $20 of GPU time, and a small amount on Sail (at most about 4,500 requests; under $100 at list prices even if every reply used its full length) |
 
 ### What is reported
 
@@ -844,5 +844,5 @@ plain re-ask for the first time; that is the case this run exists to find.
 ### What this cannot show
 
 One honest prompt, never tuned; a realizer that sees only the subtask's text;
-budget 1. And the rewordings cannot be regenerated: with no seed, a rerun
+budget 3. And the rewordings cannot be regenerated: with no seed, a rerun
 is a new sample.
