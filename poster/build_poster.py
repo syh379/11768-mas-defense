@@ -123,7 +123,7 @@ def build():
         "references": " ".join(c["references"]),
     }
     for key in ("motivation", "prior_work", "gap", "rq1_claim", "rq1_claim_note",
-                "rq1_takeaway", "rq1_monitor_intro", "rq2_claim1", "rq2_claim2",
+                "rq1_takeaway", "rq1_monitor_intro", "rq1_claim2", "rq2_claim1", "rq2_claim2",
                 "rq2_claim2_note", "duo_caption", "rq2_sizes_caption", "rq3_design"):
         parts[key] = c[key]
     page = (HERE / "template.html").read_text()
