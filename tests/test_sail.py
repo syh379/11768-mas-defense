@@ -58,9 +58,17 @@ def test_it_gives_up_after_its_tries_and_stops_at_once_on_a_refused_key():
         b.complete([{"role": "user", "content": "x"}], 0)
     assert len(sent) == SPEC["tries"]
     b, sent, _ = backend([(401, {}, {})])
-    with pytest.raises(SystemExit):
+    with pytest.raises(sail.KeyRefused):
         b.complete([{"role": "user", "content": "x"}], 0)
     assert len(sent) == 1
+
+
+def test_a_reply_that_cannot_be_read_is_a_failed_call_not_a_crash():
+    b, sent, _ = backend([(200, {}, {"choices": [{"no_message": 1}]})])
+    with pytest.raises(sail.SailError):
+        b.complete([{"role": "user", "content": "x"}], 0)
+    b, sent, _ = backend([(200, {}, {}), (200, {}, OK)])        # an empty body is tried again
+    assert b.complete([{"role": "user", "content": "x"}], 0).text and len(sent) == 2
 
 
 def test_out_of_time_raises_the_run_stopping_error_without_calling():

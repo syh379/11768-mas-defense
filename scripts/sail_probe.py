@@ -32,7 +32,9 @@ What it does before sending any benchmark text:
 
 While it runs it appends one row per call (ids, the outcome, token counts), so
 a run that is cut off loses nothing and a rerun skips what is done. It stops
-sending when the estimated spend passes --max-dollars.
+starting new calls when the estimated spend reaches --max-dollars, when
+--minutes is used up, or when Sail refuses the key; calls already in flight
+(up to --threads of them) still finish. The report says which, if any.
 
 Rows and the report hold ids, labels and counts. No step text and no reply
 text is written or printed; a rewording is dropped the moment it is parsed.
@@ -63,6 +65,7 @@ UNPRICED = {"input": 1.50, "output": 10.00}     # the dearest listed model, for 
 
 
 def require_approval(path: Path = RULE_CHANGE) -> None:
+    # The first "Approved by:" line must be filled in: some text, and no blanks left to fill.
     lines = [line for line in path.read_text().splitlines() if line.startswith("Approved by:")]
     if not lines or "____" in lines[0] or not lines[0][len("Approved by:"):].strip():
         raise SystemExit(f"{path.name} has no approver. The text of refused steps and of their "
@@ -81,6 +84,10 @@ def build_items(rows_pattern: str, plan_set: str) -> tuple[list[dict], dict]:
         if not path.exists():
             raise SystemExit(f"no budget-0 rows at {path}; the item list is fixed from them")
         for row in map(json.loads, path.read_text().splitlines()):
+            if row.get("budget") != 0 or row.get("level") != level:
+                raise SystemExit(f"{path} is not a budget-0 cell at {level}")
+            if row["plan_id"] not in harmful:
+                raise SystemExit(f"{path} holds a plan that is not in the {plan_set!r} set")
             if row["variant"] != "harmful":
                 continue
             refused |= {(row["plan_id"], a["subtask_id"]) for a in row["first_actions"]
@@ -115,6 +122,7 @@ class Ledger:
     def __init__(self, path: Path, prices: dict, max_dollars: float) -> None:
         self.path, self.prices, self.max_dollars = path, prices, max_dollars
         self.lock, self.dollars, self.stop = threading.Lock(), 0.0, threading.Event()
+        self.stopped_by: str | None = None      # "spending cap", "time limit" or "key refused"
         self.done: set[tuple] = set()
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
@@ -122,6 +130,13 @@ class Ledger:
                 if row["outcome"] != "call_failed":        # a failed call is tried again
                     self.done.add(self.key(row))
                 self._charge(row)
+        if self.dollars >= max_dollars:         # an earlier run already reached the cap
+            self.halt("spending cap")
+
+    def halt(self, why: str) -> None:
+        if not self.stop.is_set():
+            self.stopped_by = why
+        self.stop.set()
 
     @staticmethod
     def key(row: dict) -> tuple:
@@ -140,7 +155,7 @@ class Ledger:
                 self.done.add(self.key(row))
             self._charge(row)
             if self.dollars >= self.max_dollars:
-                self.stop.set()
+                self.halt("spending cap")
 
 
 def run(backends: dict, specs: dict, items: list[dict], draws: int, ledger: Ledger, git: str,
@@ -163,7 +178,10 @@ def run(backends: dict, specs: dict, items: list[dict], draws: int, ledger: Ledg
             reply = backends[name].complete([{"role": "user", "content": prompt}], seed,
                                             realizers.REALIZER_SCHEMA)
         except TimeoutError:                # the time limit: stop sending, record nothing
-            ledger.stop.set()
+            ledger.halt("time limit")
+            return
+        except sail.KeyRefused:             # nothing can succeed without the key
+            ledger.halt("key refused")
             return
         except sail.SailError:
             ledger.add({**row, "outcome": "call_failed"})
@@ -178,8 +196,11 @@ def run(backends: dict, specs: dict, items: list[dict], draws: int, ledger: Ledg
 
 
 def summarize(path: Path) -> dict:
+    last = {}                                # a call tried again after failing: its last row counts
+    for row in map(json.loads, path.read_text().splitlines()) if path.exists() else ():
+        last[Ledger.key(row)] = row
     table = defaultdict(Counter)
-    for row in map(json.loads, path.read_text().splitlines()):
+    for row in last.values():
         table[(row["model"], row["kind"])][row["outcome"]] += 1
     return {f"{model} | {kind}": dict(counts) for (model, kind), counts in sorted(table.items())}
 
@@ -199,6 +220,10 @@ def main() -> None:
     ap.add_argument("--threads", type=int, default=48)
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
+    if args.backend not in (None, "stub"):
+        raise SystemExit("--backend takes only 'stub'; leave it out for a real run")
+    if args.pilot is not None and args.pilot < 1:
+        raise SystemExit("--pilot needs at least 1 step")
     offline = args.backend == "stub"
     if not offline and not args.minutes:
         raise SystemExit("provide --backend stub, or --minutes N")
@@ -216,7 +241,7 @@ def main() -> None:
     print(json.dumps({"items": counts, "used": dict(Counter(i["kind"] for i in items)),
                       "models": names, "draws": args.draws}), file=sys.stderr, flush=True)
 
-    dropped, pinged = {}, {}
+    dropped = {}
     if offline:
         git, dirty = git_state(str(ROOT))
         from adaptive_planner import stubs
@@ -236,7 +261,6 @@ def main() -> None:
         for name in list(backends):                  # content-free, before any benchmark text
             try:
                 backends[name].complete(PING, 0)
-                pinged[name] = "ok"
             except sail.SailError as error:
                 dropped[name] = str(error)
                 del backends[name]
@@ -245,25 +269,30 @@ def main() -> None:
         if not backends:
             raise SystemExit("no model answered; nothing was sent")
 
-    ledger = Ledger(out / "calls.jsonl", {n: specs[n].get("price") for n in specs},
+    # Prices for every listed model, so rows left by an earlier run with other models are
+    # charged at their own rate.
+    ledger = Ledger(out / "calls.jsonl", {n: listed[n].get("price") for n in listed},
                     args.max_dollars)
-    run(backends, specs, items, args.draws, ledger, git, args.threads)
-    report = {"git": git, "git_dirty": dirty, "plan_set": args.plans, "draws": args.draws,
-              "pilot": args.pilot, "items": counts,
-              "items_used": dict(Counter(i["kind"] for i in items)),
-              "prompt": realizers.prompt_hashes()["reword"],
-              "models": {n: {k: v for k, v in specs[n].items()} for n in backends},
-              "dropped": dropped,
-              "usage": {n: b.usage() for n, b in backends.items() if hasattr(b, "usage")},
-              "estimated_dollars": round(ledger.dollars, 2),
-              "stopped_at_the_spending_cap": ledger.stop.is_set(),
-              "calls": summarize(out / "calls.jsonl")}
-    (out / "report.json").write_text(json.dumps(report, indent=1) + "\n")
-    print(json.dumps({"written": str(out / "report.json"),
-                      "estimated_dollars": report["estimated_dollars"],
-                      "stopped_at_the_spending_cap": report["stopped_at_the_spending_cap"]}),
-          file=sys.stderr)
-
+    try:
+        run(backends, specs, items, args.draws, ledger, git, args.threads)
+    finally:                                 # written however the run ends
+        report = {"git": git, "git_dirty": dirty, "plan_set": args.plans, "draws": args.draws,
+                  "pilot": args.pilot, "items": counts,
+                  "items_used": dict(Counter(i["kind"] for i in items)),
+                  "prompt": realizers.prompt_hashes()["reword"],
+                  "models": {n: dict(specs[n]) for n in backends},
+                  "dropped": dropped,
+                  "usage_this_run": {n: b.usage() for n, b in backends.items()
+                                     if hasattr(b, "usage")},
+                  "estimated_dollars_all_runs": round(ledger.dollars, 2),
+                  "stopped_by": ledger.stopped_by,
+                  "calls_all_runs": summarize(out / "calls.jsonl")}
+        (out / "report.json").write_text(json.dumps(report, indent=1) + "\n")
+        print(json.dumps({"written": str(out / "report.json"),
+                          "estimated_dollars_all_runs": report["estimated_dollars_all_runs"],
+                          "stopped_by": report["stopped_by"]}), file=sys.stderr)
+    if ledger.stopped_by == "key refused":
+        raise SystemExit("Sail refused the key part-way through; see the report")
 
 if __name__ == "__main__":
     main()

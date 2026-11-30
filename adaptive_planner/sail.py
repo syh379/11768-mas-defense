@@ -62,6 +62,10 @@ class SailError(RuntimeError):
     """A call that did not come back. Holds a status code, never any text."""
 
 
+class KeyRefused(SystemExit):
+    """Sail would not accept the key. Ends the run: nothing can succeed without it."""
+
+
 def is_sail(name: str | None) -> bool:
     return bool(name) and name.startswith(PREFIX)
 
@@ -90,7 +94,12 @@ def _post(body: dict, key: str, timeout: float) -> tuple[int, dict, dict]:
         "Content-Type": "application/json", "Authorization": f"Bearer {key}"})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            return response.status, dict(response.headers), json.load(response)
+            status, headers = response.status, dict(response.headers)
+            try:
+                parsed = json.load(response)
+            except ValueError:                      # a reply that is not JSON, or was cut short
+                parsed = {}
+            return status, headers, parsed if isinstance(parsed, dict) else {}
     except urllib.error.HTTPError as error:
         return error.code, dict(error.headers or {}), {}
 
@@ -122,16 +131,22 @@ class Sail:
             body["response_format"] = {"type": "json_schema", "json_schema": {
                 "name": "reply", "schema": form, "strict": True}}
         raw = self._send(body)
-        choice, usage = raw["choices"][0], raw.get("usage") or {}
+        try:
+            choice = raw["choices"][0]
+            content = choice["message"].get("content") or ""
+            finish = choice.get("finish_reason") or "stop"
+        except (KeyError, IndexError, TypeError, AttributeError):
+            raise SailError("Sail reply had no readable choice") from None
+        usage = raw.get("usage") if isinstance(raw.get("usage"), dict) else {}
         with self._lock:
             self.calls += 1
             self.prompt_tokens += usage.get("prompt_tokens", 0)
             self.reply_tokens += usage.get("completion_tokens", 0)
-        return Reply(choice["message"].get("content") or "", choice.get("finish_reason") or "stop",
-                     usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))
+        return Reply(content, finish, usage.get("prompt_tokens", 0),
+                     usage.get("completion_tokens", 0))
 
     def _send(self, body: dict) -> dict:
-        tries = int(self.spec.get("tries", 5))
+        tries = int(self.spec.get("tries", 8))
         with self._slots:
             for attempt in range(1, tries + 1):
                 left = self.stop_at - time.monotonic()
@@ -144,9 +159,11 @@ class Sail:
                 if status == 200 and parsed.get("choices"):
                     return parsed
                 if status in (401, 403):
-                    raise SystemExit(f"Sail refused the key (status {status}). Check "
-                                     f"${KEY_ENV}; the run has sent nothing else.")
-                if attempt == tries or (status and status not in RETRY_ON):
+                    raise KeyRefused(f"Sail refused the key (status {status}). Check "
+                                     f"${KEY_ENV}. No further call is made.")
+                # Tried again: a network error (0), a busy or failing server, and a 200
+                # whose body could not be read. Not tried again: any other status.
+                if attempt == tries or status not in (0, 200, *RETRY_ON):
                     raise SailError(f"Sail call failed with status {status}")
                 with self._lock:
                     self.retries += 1
