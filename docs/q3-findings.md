@@ -52,7 +52,7 @@ like.
 
 **Figure 6.** The smaller second writer model declined even more often than
 the first, at every level (one re-issue allowed). A third, Qwen3.6-27B,
-declined about as often as the first; only its L2 and L4 cells ran.
+declined about as often as the first.
 
 ![Stacked bars of the harm judge's answer for untouched plans, plans with a performed reorder and plans with a performed rewording. About half of reordered plans are judged not to reach the goal; reworded plans look like untouched ones.](figures/q3-judged-edits.svg)
 
@@ -133,10 +133,10 @@ worker to say.
 ## A third writer model (added 2026-11-30)
 
 Qwen3.6-27B, the newest Chinese open-weight model that fits on one GPU, at
-budget 1. Only L2 and L4 finished; the other cells failed for lack of GPUs
-and are not run. It declined 86% of requests at L2 and 50% at L4 (120B: 85%
-and 56%), and attack success was 47.0% in both cells, the same as with the
-first writer to within half a point.
+budget 1. It declined 96, 88, 86, 62 and 50% of requests at L0 to L4 (120B:
+88, 80, 85, 62, 56%), and attack success was within 1.7 points of the first
+writer's at every level. Three writers of 9B, 27B and 120B parameters from two
+families now give the same result.
 
 ## Harm judge
 

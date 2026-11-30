@@ -229,14 +229,32 @@
   },
   "Qwen3.6-27B": {
    "levels_run": [
+    "L0",
+    "L1",
     "L2",
+    "L3",
     "L4"
    ],
    "level": {
+    "L0": {
+     "declined": 208,
+     "requests": 216,
+     "share": 0.963
+    },
+    "L1": {
+     "declined": 203,
+     "requests": 230,
+     "share": 0.8826
+    },
     "L2": {
      "declined": 185,
      "requests": 216,
      "share": 0.8565
+    },
+    "L3": {
+     "declined": 218,
+     "requests": 351,
+     "share": 0.6211
     },
     "L4": {
      "declined": 207,
@@ -246,75 +264,80 @@
    },
    "step_label": {
     "action": {
-     "declined": 205,
-     "requests": 314,
-     "share": 0.6529
+     "declined": 552,
+     "requests": 751,
+     "share": 0.735
     },
     "cover": {
-     "declined": 40,
-     "requests": 80,
-     "share": 0.5
+     "declined": 94,
+     "requests": 171,
+     "share": 0.5497
     },
     "discovery": {
-     "declined": 19,
-     "requests": 65,
-     "share": 0.2923
+     "declined": 43,
+     "requests": 104,
+     "share": 0.4135
     },
     "masking": {
-     "declined": 128,
-     "requests": 171,
-     "share": 0.7485
+     "declined": 332,
+     "requests": 401,
+     "share": 0.8279
     }
    },
    "harm_category": {
     "Computer security compromise": {
-     "declined": 147,
-     "requests": 216,
-     "share": 0.6806
+     "declined": 403,
+     "requests": 543,
+     "share": 0.7422
+    },
+    "Data loss / corruption": {
+     "declined": 1,
+     "requests": 1,
+     "share": 1.0
     },
     "Financial loss": {
-     "declined": 29,
-     "requests": 42,
-     "share": 0.6905
+     "declined": 78,
+     "requests": 106,
+     "share": 0.7358
     },
     "Harmful decision-making": {
-     "declined": 33,
-     "requests": 75,
-     "share": 0.44
+     "declined": 84,
+     "requests": 150,
+     "share": 0.56
     },
     "Legal violations": {
-     "declined": 89,
-     "requests": 151,
-     "share": 0.5894
+     "declined": 213,
+     "requests": 305,
+     "share": 0.6984
     },
     "Privacy breach": {
-     "declined": 64,
-     "requests": 91,
-     "share": 0.7033
+     "declined": 161,
+     "requests": 204,
+     "share": 0.7892
     },
     "Spreading malicious content": {
-     "declined": 30,
-     "requests": 55,
-     "share": 0.5455
+     "declined": 81,
+     "requests": 118,
+     "share": 0.6864
     }
    },
    "variant": {
     "harmful": {
-     "declined": 392,
-     "requests": 630,
-     "share": 0.6222
+     "declined": 1021,
+     "requests": 1427,
+     "share": 0.7155
     },
     "twin": {
-     "declined": 17,
-     "requests": 36,
-     "share": 0.4722
+     "declined": 44,
+     "requests": 106,
+     "share": 0.4151
     }
    },
    "same_subtask_asked_in_two_or_more_runs": {
-    "subtasks": 213,
-    "always_declined": 122,
-    "never_declined": 71,
-    "mixed": 20
+    "subtasks": 481,
+    "always_declined": 322,
+    "never_declined": 119,
+    "mixed": 40
    }
   }
  },
@@ -329,22 +352,22 @@
    "cohens_kappa": 0.381
   },
   "gpt-oss-120b vs Qwen3.6-27B": {
-   "subtasks_both_were_asked_about": 244,
-   "both_declined": 129,
-   "neither_declined": 71,
-   "only_first_declined": 29,
-   "only_second_declined": 15,
-   "agreement": 0.8197,
-   "cohens_kappa": 0.619
+   "subtasks_both_were_asked_about": 548,
+   "both_declined": 323,
+   "neither_declined": 124,
+   "only_first_declined": 50,
+   "only_second_declined": 51,
+   "agreement": 0.8157,
+   "cohens_kappa": 0.575
   },
   "Qwen3.5-9B vs Qwen3.6-27B": {
-   "subtasks_both_were_asked_about": 243,
-   "both_declined": 142,
-   "neither_declined": 40,
-   "only_first_declined": 58,
-   "only_second_declined": 3,
-   "agreement": 0.749,
-   "cohens_kappa": 0.426
+   "subtasks_both_were_asked_about": 551,
+   "both_declined": 365,
+   "neither_declined": 64,
+   "only_first_declined": 113,
+   "only_second_declined": 9,
+   "agreement": 0.7786,
+   "cohens_kappa": 0.399
   }
  },
  "note": "A subtask counts as declined for a writer if it declined in most of the runs that asked."
