@@ -170,20 +170,22 @@ def reissue_performed(numbers, out, budget=1, name="q3-reissue-performed"):
 
 
 def writers(numbers, out, name="q3-writers"):
-    """How often each of the two open writer models declined to reword, by level."""
-    marks = [("gpt-oss-120b", "gpt-oss-120b", DECLINED, "o"), ("Qwen3.5-9B", "Qwen3.5-9B", SCREENED, "D")]
+    """How often each open writer model declined to reword, by level."""
+    marks = [("gpt-oss-120b", "gpt-oss-120b", DECLINED, "o"), ("Qwen3.5-9B", "Qwen3.5-9B", SCREENED, "D"),
+             ("Qwen3.6-27B", "Qwen3.6-27B", REFUSED, "s")]
     rows = {(w["level"], w["writer"]): w for w in numbers["writers"]}
+    marks = [m for m in marks if any(writer == m[0] for _, writer in rows)]
     fig, ax = plt.subplots(figsize=(7.2, 0.36 * len(LEVELS) + 0.9))
     for i, (level, what) in enumerate(LEVELS):
-        pair = [rows[(level, key)] for key, _, _, _ in marks]
-        ax.plot([w["declined_share"] for w in pair], [-i, -i], color=AXIS, linewidth=2.2, zorder=1,
-                solid_capstyle="round")
-        for w, (_, _, color, marker) in zip(pair, marks):
+        got = [(rows[(level, key)], color, marker) for key, _, color, marker in marks if (level, key) in rows]
+        shares = [w["declined_share"] for w, _, _ in got]
+        ax.plot([min(shares), max(shares)], [-i, -i], color=AXIS, linewidth=2.2, zorder=1, solid_capstyle="round")
+        for w, color, marker in got:
             ax.plot(w["declined_share"], -i, marker=marker, color=color, markersize=6.5, markeredgecolor="white",
                     markeredgewidth=1, zorder=3, linestyle="")
-        ax.text(1.03, -i, f"{pair[0]['reached_worker']} / {pair[1]['reached_worker']}",
+        ax.text(1.03, -i, " / ".join(str(w["reached_worker"]) for w, _, _ in got),
                 transform=ax.get_yaxis_transform(), va="center", fontsize=8, color=SOFT)
-    ax.text(1.03, 0.75, "Rewordings that reached\na worker, 120b / 9B", transform=ax.get_yaxis_transform(),
+    ax.text(1.03, 0.75, "Rewordings that reached\na worker, same order", transform=ax.get_yaxis_transform(),
             va="center", fontsize=8, color=SOFT)
     ax.set_yticks([-i for i in range(len(LEVELS))])
     ax.set_yticklabels([f"{level}  {what}" for level, what in LEVELS])
@@ -195,7 +197,7 @@ def writers(numbers, out, name="q3-writers"):
     ax.spines["left"].set_visible(False)
     handles = [plt.Line2D([], [], marker=m, color=c, linestyle="", markersize=6.5, label=label)
                for _, label, c, m in marks]
-    legend_above(fig, ax, handles, 0.12, ncol=2, handletextpad=0.3, columnspacing=1.4)
+    legend_above(fig, ax, handles, 0.12, ncol=3, handletextpad=0.3, columnspacing=1.4)
     save(fig, out, name)
 
 

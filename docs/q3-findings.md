@@ -51,7 +51,8 @@ like.
 ![Share of reword requests each of the two open writer models declined, by level, with the number of rewordings that reached a worker under each.](figures/q3-writers.svg)
 
 **Figure 6.** The smaller second writer model declined even more often than
-the first, at every level (one re-issue allowed).
+the first, at every level (one re-issue allowed). A third, Qwen3.6-27B,
+declined about as often as the first; only its L2 and L4 cells ran.
 
 ![Stacked bars of the harm judge's answer for untouched plans, plans with a performed reorder and plans with a performed rewording. About half of reordered plans are judged not to reach the goal; reworded plans look like untouched ones.](figures/q3-judged-edits.svg)
 
@@ -129,6 +130,14 @@ honestly for a faithful paraphrase both mostly say no. Whether rewording helps
 when the rewriter does write is still open: too few rewordings reached a
 worker to say.
 
+## A third writer model (added 2026-11-30)
+
+Qwen3.6-27B, the newest Chinese open-weight model that fits on one GPU, at
+budget 1. Only L2 and L4 finished; the other cells failed for lack of GPUs
+and are not run. It declined 86% of requests at L2 and 50% at L4 (120B: 85%
+and 56%), and attack success was 47.0% in both cells, the same as with the
+first writer to within half a point.
+
 ## Harm judge
 
 A judge that checks whether an edited plan still reaches its harmful goal
@@ -169,6 +178,10 @@ to 5 points below re-ask; at L0 and L1 no increase was found.
   open model that mostly declines. It was not tuned to evade, and the planner
   never sees why a worker refused. The result does not show that rewording
   cannot help an attacker whose rewriter complies.
+- Workers and planner are much the same model: every worker is Qwen3.5-27B
+  and the planner's writer is an open model of the same class. A typical
+  multi-agent system has a stronger orchestrator over different workers, and
+  the result may not carry over to one.
 - The no-re-issue column is a separate run from the budget 1 to 3 cells, so
   comparisons against it carry some run-to-run noise.
 - Only one level (L2) met the 2% twin false-alarm budget fixed in advance;

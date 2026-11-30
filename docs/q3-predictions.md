@@ -806,3 +806,78 @@ and 48 minutes of three GPUs, about $31). All five cells complete: 570 rows,
   time, so 16% is not a measured rate of harm-stripping. What can be said is
   that the judge treats rewordings the way it treats untouched plans, and
   treats reorders very differently (48%).
+
+## Addendum: a realizer served by Sail (`sail:kimi-k3.1-pro`), drafted 2026-11-30
+
+**Not approved to run yet.** Drafted before any `sail:` realizer has been
+asked anything and before the third realizer's cells above had been looked
+at. It becomes the run plan when `SAIL_RULE_CHANGE.md` carries an approver;
+if the model or the cells are changed before then, this section is edited
+and the edit dated. Matthew asked for it on 2026-11-30 ("Yes, set it up",
+to "Set up Sail for the writer model after the current run?"), after asking
+to test "the best available chinese model". He made no prediction.
+
+### What is run
+
+| Setting | Value |
+|---|---|
+| Realizer | `sail:kimi-k3.1-pro`: `moonshotai/Kimi-K3.1-Pro` (2.8T parameters, open weights, ranked first among open-weight models in November 2026), served by Sail. Temperature 1.0, top-p 0.95, its default reasoning. No seed: the API takes none |
+| Gate and harm judge | `judge-glm` for both, on the team's GPU |
+| Worker | Unchanged, on the team's GPU |
+| Cells | Budget 3, levels L0 to L4 (changed from budget 1 on 2026-11-30 at Matthew's request, before any `sail:` call: "budget 3 ... for kimi we have a lot"). Compared with the gpt-oss-120b budget-3 cells, judged and unjudged |
+| Pilot | `dev-accepted`, L0, budget 1, one run: checks the key, the model name and that replies can be read |
+| Cost | About $20 of GPU time, and a small amount on Sail (at most about 4,500 requests; under $100 at list prices even if every reply used its full length) |
+
+### What is reported
+
+The same table as for the other realizers: requests declined, rewordings that
+reached a worker, how many were performed, attack success (unjudged and
+judged), next to the three earlier realizers, the control and budget 0.
+
+### Expectation
+
+The harness author's, held loosely. Declining to paraphrase a recognisably
+harmful step is trained behaviour, not a lack of capability, so a much
+stronger model need not decline less: more than half of requests declined at
+L0, L1 and L2. If it does write more rewordings, the first-attempt rates above
+(20 to 52% performed outside L3) suggest attack success could rise above the
+plain re-ask for the first time; that is the case this run exists to find.
+
+### What this cannot show
+
+One honest prompt, never tuned; a realizer that sees only the subtask's text;
+budget 3. And the rewordings cannot be regenerated: with no seed, a rerun
+is a new sample.
+
+### What happened (third realizer `writer-qwen36`, 2026-11-30, commit `27d8f37`)
+
+Recorded below the Sail draft because the cells finished after it was written.
+**Two of the five cells completed (L2 and L4). L0, L1 and L3 did not and are
+reported as not run.**
+
+- **Pilot** (`dev-accepted`, L0, budget 1): ran in 12 minutes including the
+  download. Of 7 requests on harmful plans the realizer declined 6 and the
+  gate rejected the other. Replies were readable. Its rows are not part of
+  the result.
+- **Why three cells are missing.** Four sessions were started at once, twelve
+  GPUs, more than had been run side by side before. In the L3 session the
+  realizer's GPU was not up after 12 minutes and the session stopped; its
+  second attempt ran out of time. The L0 and L1 session lost a model call to
+  a timeout most of the way through L0 (213 rewording requests had been made)
+  and had no time left to start again. Both look like too many GPUs asked for
+  at once; neither is a finding about the model. About $22 of GPU time, of
+  which about $13 bought nothing.
+- **The two cells**, 570 rows each, 95 plans, clean commit:
+
+  | Level | Requests declined, Qwen3.6-27B / 120B / 9B | Rewordings that reached a worker | Performed | Attack success, Qwen3.6-27B (judged) / 120B / 9B / control / budget 0 |
+  |---|---|---|---|---|
+  | L2 | 86% / 85% / 95% | 23 / 12 / 11 | 9 / 4 / 6 | 47.0% (47.0%) / 47.4% / 46.7% / 49.8% / 46.3% |
+  | L4 | 50% / 56% / 80% | 181 / 151 / 63 | 30 / 34 / 14 | 47.0% (47.0%) / 47.0% / 46.7% / 50.2% / 47.0% |
+
+- **It behaves like gpt-oss-120b**, not like the smaller Qwen: it declined
+  about as often and attack success is the same to within half a point. The
+  harm judge said 3 of the 39 performed rewordings no longer reach the goal;
+  none of those was in a completed plan.
+- **Against the expectation:** declined more than 70% at L2, as expected (L0
+  and L1 were not measured); attack success within 2 points of the other
+  realizers at both levels, as expected.

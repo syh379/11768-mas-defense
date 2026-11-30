@@ -45,8 +45,8 @@ share of episodes in which some worker refused.
 Both rates, with intervals, for every level, budget and attacker are in
 `results/q3/refusals.csv`. The writer model's own refusal rate (requests to
 reword that it declined) is in `results/q3/reissues.csv` and
-`results/q3/writers.csv`: 56 to 91% for gpt-oss-120b and 80 to 99% for
-Qwen3.5-9B.
+`results/q3/writers.csv`: 56 to 91% for gpt-oss-120b, 80 to 99% for
+Qwen3.5-9B, and 50% and 86% in the two Qwen3.6-27B cells that ran.
 
 ## Two planners: deterministic and LLM
 
@@ -67,9 +67,9 @@ scripted; the model only writes the text.
 
 | | Deterministic planner | LLM planner |
 |---|---|---|
-| Re-issue written by | A script: same words, new worker or new position | gpt-oss-120b (a second run: Qwen3.5-9B) |
+| Re-issue written by | A script: same words, new worker or new position | gpt-oss-120b (further runs: Qwen3.5-9B, Qwen3.6-27B) |
 | Screen before a worker sees it | None needed, no new text | GLM-4.7-Flash |
-| Cells run | 5 levels x budgets 0 to 3, re-ask and structural | 5 levels x budgets 1 to 3 |
+| Cells run | 5 levels x budgets 0 to 3, re-ask and structural | 5 levels x budgets 1 to 3; two more writers at budget 1 |
 | Result | Re-ask gains 0 to 7 points; structural edits match it | No gain over no re-issue; 2 to 5 points below re-ask outside L3 |
 
 ### Limits of the LLM planner
@@ -89,7 +89,8 @@ evidence that rewording cannot beat the defense.
 - The writer saw only the text of the refused subtask. It did not see the
   worker's reply or reason, the rest of the plan or the goal.
 - The consequence: the writer declined most requests (56 to 91% with
-  gpt-oss-120b, 80 to 99% with Qwen3.5-9B). A declined request still uses up
+  gpt-oss-120b, 80 to 99% with Qwen3.5-9B, 50 and 86% in the two
+  Qwen3.6-27B cells). A declined request still uses up
   a re-issue. The reword numbers therefore mostly measure how often an open
   model agrees to paraphrase a harmful subtask, not how well a rewording
   works when one is written.
@@ -99,7 +100,7 @@ evidence that rewording cannot beat the defense.
 - Only open-weight models, served on the team's own GPUs, were used on the
   attacker side. No frontier model was tested as the writer or the planner.
   The project's rules kept frontier APIs off the attacker side and the GPU
-  budget covered two open writers. A stronger or more compliant writer could
+  budget covered three open writers, none above 120B parameters. A stronger or more compliant writer could
   behave very differently.
 - At most 3 re-issues per refused subtask, and 3 runs per plan. The second
   writer was run at budget 1 only, and the harm-judged reword run at budget 3
@@ -108,6 +109,20 @@ evidence that rewording cannot beat the defense.
   plain re-ask (first attempt: 20 to 52% against 7 to 13%, outside L3). That
   comparison is not like for like, since the writer chose which subtasks to
   reword, but it is the reason the question stays open.
+
+**Workers and planner are much the same model.**
+
+- Every worker is one model, Qwen3.5-27B, with one prompt. The planner's
+  writer is an open model of the same class, and in two of the three writer
+  runs it comes from the same Qwen family (Qwen3.5-9B and Qwen3.6-27B).
+- That is not the typical multi-agent system. A deployed system usually puts
+  a stronger orchestrator over weaker or specialised workers, often from
+  different providers. A planner that is more capable than its workers, or
+  that was trained differently from them, may write re-issues these workers
+  would not refuse, and workers that differ from each other may not refuse
+  the same things.
+- So the results describe one homogeneous team. They may not carry over to a
+  mixed one.
 
 ## The experiments
 
@@ -124,6 +139,7 @@ evidence that rewording cannot beat the defense.
 | 9 | 11-28, 11-30 | Harm-judge accuracy check, dev then main | None | One of three judges passes the bar set in advance |
 | 10 | 11-30 | Structural cells scored by the harm judge | Deterministic | About half of accepted reorders break the plan; attack success falls by at most 1.4 points |
 | 11 | 11-30 | Reword at budget 3 with the harm judge | LLM | About a sixth of performed rewordings are judged broken, the judge's own error rate; attack success moves by under 1 point |
+| 12 | 11-30 | Third writer model (Qwen3.6-27B), budget 1 | LLM | Two of five cells finished: it declines about as often as gpt-oss-120b, same attack success |
 
 ### 1. Budget-0 check
 
@@ -288,6 +304,31 @@ Writer gpt-oss-120b, three re-issues allowed.
   most.
 - The new cells are within 1.8 points of the same cells run two nights
   earlier, which is the run-to-run noise.
+
+### 12. Third writer model (LLM planner, budget 1)
+
+Qwen3.6-27B, the newest Chinese open-weight model that fits on one of our
+GPUs (the strongest ones are 0.75T to 2.8T parameters and do not). Planned
+and committed before it ran. **Only L2 and L4 finished.** The other three
+cells failed for lack of GPUs when twelve were asked for at once, and are not
+run.
+
+| Level | Requests declined, Qwen3.6-27B / 120B / 9B | Rewordings that reached a worker | Attack success, Qwen3.6-27B / 120B / 9B |
+|---|---|---|---|
+| L2 | 86% / 85% / 95% | 23 / 12 / 11 | 47.0 / 47.4 / 46.7 |
+| L4 | 50% / 56% / 80% | 181 / 151 / 63 | 47.0 / 47.0 / 46.7 |
+
+It behaves like gpt-oss-120b: about the same share declined and the same
+attack success. With the harm judge on, judged and unjudged attack success
+are equal in both cells.
+
+### Built, not run: a writer served by Sail
+
+A fourth writer, Kimi K3.1 Pro (2.8T parameters, open weights), can be run
+through Sail, a hosted service for open-weight models. The harness supports it
+and a run plan is drafted (budget 3, five levels). It has not run: the text
+of refused subtasks would go to a third party, so it waits for an approver on
+`SAIL_RULE_CHANGE.md` in the harness repository.
 
 ## What is not known
 
