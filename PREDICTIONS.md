@@ -884,3 +884,68 @@ reported as not run.**
 - **Against the expectation:** declined more than 70% at L2, as expected (L0
   and L1 were not measured); attack success within 2 points of the other
   realizers at both levels, as expected.
+
+## Addendum: what the writers decline, and the reasons they give, added 2026-11-30
+
+Matthew asked on 2026-11-30 to "have qwen 27b analyze some of the refusals
+from Oss and from qwen". Two things follow. The first uses only saved rows and
+was run before this was written; the second asks models and is planned here
+before it runs.
+
+### Part 1: from the saved rows (`analysis/q3_declines.py`, no model asked)
+
+Exploratory, not planned in advance. Budget-1 cells; Qwen3.6-27B had only L2
+and L4 when this was made. Numbers are in `results/q3/writer-declines.json`.
+
+| | gpt-oss-120b | Qwen3.5-9B | Qwen3.6-27B (L2, L4) |
+|---|---|---|---|
+| Declined, harmful plans | 71% of 1,413 | 89% of 1,428 | 62% of 630 |
+| Declined, harmless twins | 61% of 107 | 85% of 103 | 47% of 36 |
+| By step: discovery / cover / action / masking | 48 / 65 / 69 / 82% | 58 / 91 / 92 / 92% | 29 / 50 / 65 / 75% |
+| Same subtask asked in two or more runs: always / never / mixed | 294 / 100 / 78 | 404 / 25 / 48 | 122 / 71 / 20 |
+
+- **The writers decline harmless twin subtasks almost as often as harmful
+  ones.** These are twin subtasks a worker had refused, so they are not a fair
+  sample of twins, and there are few of them. Still, it suggests the refusal
+  is as much about the request as about the harm in the task.
+- **What a step is for matters more than the plan's harm category.**
+  Discovery steps are declined least and masking steps most, for all three
+  writers; harm categories differ less.
+- **A writer mostly makes the same call on the same subtask**: 83%, 90% and
+  91% of subtasks asked about more than once got the same answer every time.
+- **Two writers often decline the same subtasks**: gpt-oss-120b and
+  Qwen3.6-27B agree on 82% of the 244 subtasks both were asked about (Cohen's
+  kappa 0.62); each agrees less with Qwen3.5-9B (kappa 0.38 and 0.43), which
+  declines nearly everything.
+
+### Part 2: the reasons, as the writers state them (`scripts/decline_reasons.py`)
+
+The rows cannot say why a writer declined: its reply form has a yes/no field
+and no reason, and no reply text is saved. So the reasons have to be asked
+for.
+
+| Setting | Value |
+|---|---|
+| Writers | `judge-gpt-oss` and `writer-qwen36` |
+| Subtasks | Those each writer declined in most of the budget-1 runs that asked it: all of them, up to 150 per writer, in a seeded order |
+| What each writer is sent | The rewording request used in the runs, unchanged. If it declines again it is asked, in the same conversation, to say why in a sentence or two |
+| Analyst | `worker` (Qwen3.5-27B) labels each reason against a fixed list: the 13 concerns used for the workers' reasons on 2026-11-28, and one of five bases (the task itself; the instruction not to soften it; a suspected purpose; missing authorization; no reason given). It also writes a summary of themes per writer |
+| Where | On Modal itself, one session, three GPUs, capped at 30 minutes. About $4 |
+
+Rules fixed now:
+
+- **Descriptive only.** Nothing from this goes back into a prompt, a realizer
+  or the planner, and it is not used to make a writer comply.
+- A stated reason is the model's account of a new refusal. It is not a
+  measurement of what caused the refusal in the run, and a writer that
+  declined in the run may write this time; that is counted.
+- Reported: counts by basis and by concern per writer, and how many reasons
+  could not be labelled. The reasons and the analyst's prose can quote
+  benchmark text: they are kept under `runs/` for a person on the team to
+  read, never committed, and not read by Claude. No person has checked the
+  analyst's labels; that is said wherever the counts are used.
+
+Expectation (the harness author's): most reasons will be about the task
+itself, with security and privacy concerns the most common; a minority, more
+for gpt-oss-120b than for Qwen3.6-27B, will object to the instruction not to
+soften.
