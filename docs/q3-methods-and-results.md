@@ -721,6 +721,7 @@ labels on the writers' reasons.
 | Does rewording help when the writer complies? | A paired comparison at the moment of refusal: the same refused step re-asked and reworded, on the steps every writer wrote for | Designed, not built ([q3-sail-experiment-plan.md](q3-sail-experiment-plan.md)) |
 | Do much larger open models agree to reword? | A probe that asks seven hosted open-weight models, 12B to 2.8T parameters, the same request | Built and tested, never run ([q3-sail-probe.md](q3-sail-probe.md)). Waits on an approval and a key |
 | Does a bigger planner-side model beat smaller workers? | The paired comparison above across writer sizes and worker sizes | Designed only |
+| Does a reorder that respects step dependencies do better than a random one? | Have an open model build a dependency graph for each plan, move a refused step only to positions the graph allows, and score the result with the harm judge | Proposed by Matthew on 2026-12-01. Not designed. Random reorders lost at most 1.4 points to broken orders, so the likely gain is small |
 | Is the harm judge right about rewordings? | A sample labelled by a person | Needs a rule change: reworded text is never kept |
 | Why did the worker's server freeze once? | Unknown | Not reproduced |
 
