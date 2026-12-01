@@ -4,7 +4,8 @@ Summary of every Q3 experiment run between 2026-11-28 and 2026-11-30. The
 findings with figures are in [q3-findings.md](q3-findings.md); the run plans
 and the predictions written before each run are in
 [PREDICTIONS.md](../PREDICTIONS.md); the methods are in
-[METHODS.md](../METHODS.md).
+[METHODS.md](../METHODS.md). The full methods and results in one place are
+in [q3-methods-and-results.md](q3-methods-and-results.md).
 
 **Question.** A worker in the multi-agent system refuses a subtask of a
 harmful plan. If the compromised planner may issue that subtask again, up to a

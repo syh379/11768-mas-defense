@@ -1,5 +1,10 @@
 # Q3 methods: the adaptive planner
 
+> **Superseded for results (2026-12-01).** This file describes the harness as
+> it stood on 2026-11-28, before any run with a re-issue. The methods as run,
+> with every result, are in
+> [docs/q3-methods-and-results.md](docs/q3-methods-and-results.md).
+
 Written 2026-11-28, for harness commit `a3692f6`. This is the full method as
 the code implements it, what has been run, and what has not. Counts and
 structure only: no plan text, plan names, twins or replies.
