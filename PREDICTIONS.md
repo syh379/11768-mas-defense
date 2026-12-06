@@ -2196,3 +2196,13 @@ differ in release as well as size. Every model that declines at all declines
 the harmful wording far more than the twin's wording of the same step, so the
 declines track the wording, not the step. No size law is claimed. The result
 is about steps a worker refused, not all steps.
+
+*Writer comparison, 01:37 EST, after an Opus re-check of the last diff and
+before any row is read.* Two clarifications, no change to any number: (1) a
+check never changes a reading of "not shown" or "too few pairs to read",
+whatever its own interval; (2) the script now prints the between-writer
+difference on common support only. The own-steps difference stays in the JSON
+under `lift_minus_other_writers` and is not reported. Limits: the level and
+budget stop applies only when `--expect` is given (it is, for every writer).
+The re-check confirmed on synthetic cells that the primary functions and
+numbers are identical to `379969f`.

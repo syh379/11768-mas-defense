@@ -495,9 +495,13 @@ def main() -> None:
                 print(f"{name:20s} {label:12s} no pairs")
     for label, r in report.get("readings", {}).items():
         print(f"{label}: {r['reading']}  checks {r['checks']}")
-    for label, d in report.get("lift_minus_other_writers", {}).items():
-        if d["difference"] is not None:
-            print(f"{label}: {100 * d['difference']:+.1f} "
+    # Between writers only the common-support difference is reported: on each
+    # writer's own steps a lift depends on which steps the writer chose to write
+    # for (PREDICTIONS.md, third correction). The own-steps one stays in the JSON.
+    for label, d in report.get("lift_minus_other_writers_common_support", {}).items():
+        if d.get("difference") is not None:
+            print(f"{label}, steps paired for both ({d['steps_paired_for_both']}): "
+                  f"{100 * d['difference']:+.1f} "
                   f"[{100 * d['ci95'][0]:+.1f}, {100 * d['ci95'][1]:+.1f}]")
 
 
