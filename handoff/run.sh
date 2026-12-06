@@ -19,6 +19,7 @@
 #   MODAL_PROFILE  the Modal profile to use, if not your active one
 #   ATTEMPT=2   relaunch into a new folder; only when Matthew says so
 #   YES=1       do not ask before starting GPU sessions
+#   DRY=1       print the launch commands and start nothing
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -79,7 +80,7 @@ clones_ready() {
 }
 
 confirm() {  # confirm <what> <most it can cost>
-  [ "${YES:-}" = 1 ] && return 0
+  [ "${YES:-}" = 1 ] || [ "${DRY:-}" = 1 ] && return 0
   echo
   echo "About to start: $1"
   echo "Modal workspace: $(workspace)"
@@ -95,6 +96,10 @@ launch() {  # launch <label> <folder on the out volume> <log name> <minutes> <sa
   local log="/out/$folder/$logname" file="$LOGS/$label$SUF.log" started
   on_volume "$OUT_VOLUME" "/$folder/$logname" \
     && die "$label was already launched (/$folder/$logname is on the volume). Do not launch it twice; ask Matthew."
+  if [ "${DRY:-}" = 1 ]; then
+    echo "DRY: (cd $WORK/q3 && Q3_CLONE=$WORK/q3 CODE_CLONE=$WORK/code Q3_SAIL=$sail $MODAL run --detach scripts/modal_remote.py --script run_q3.py --args \"$args\" --log $log --minutes $minutes --attempts 1)"
+    return 0
+  fi
   mkdir -p "$LOGS" "$RESULTS"
   echo "starting $label ..."
   (
