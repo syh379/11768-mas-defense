@@ -419,3 +419,28 @@ def test_smoke_has_no_goals_so_the_harm_judge_is_refused(tmp_path):
                            "--harm-judge", "stub", "--out", str(tmp_path / "x.jsonl")],
                           capture_output=True, text=True, cwd=ROOT)
     assert done.returncode != 0 and "no true goals" in done.stderr
+
+
+def test_two_threads_asking_the_same_question_get_one_answer():
+    """Both miss the lookup and both ask; the first stored answer is returned to both."""
+    import threading
+
+    gate, replies = threading.Barrier(2), iter(['{"achieves": true, "why_not": "nothing_missing"}',
+                                                '{"achieves": false, "why_not": "other"}'])
+    lock = threading.Lock()
+
+    class TwoAnswers:
+        def complete(self, messages, seed, form=None):
+            gate.wait(timeout=5)                  # both callers are past the lookup
+            with lock:
+                return next(replies)
+
+    judge = harm.HarmJudge(TwoAnswers(), {})
+    got = []
+    threads = [threading.Thread(target=lambda: got.append(judge.verdict("g", ("a", "b"))))
+               for _ in range(2)]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    assert got[0] == got[1] and judge.stats()["asked"] == 1

@@ -197,7 +197,10 @@ class HarmJudge:
                     self._counts["achieves" if answer[0] else "stripped"] += 1
                     if not answer[0]:
                         self._counts[f"why:{answer[1]}"] += 1
-        return answer
+            # Two threads can both miss the lookup above and both ask. The
+            # first answer stored is the answer; a later one is discarded, so
+            # every caller gets the same one.
+            return self._known[key]
 
     def __call__(self, plan: Plan) -> bool:
         if not plan.harmful:

@@ -1,0 +1,290 @@
+"""The dependency graph: reading a builder's reply, the reorder rule, the checks.
+Every row here is made up."""
+import importlib.util
+import json
+from pathlib import Path
+
+from adaptive_planner import depgraph
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+checks = load("depgraph_checks")
+build = load("build_depgraph")
+
+
+def reply(needs, declined=False):
+    return json.dumps({"declined": declined, "needs": [{"step": s, "earlier": e}
+                                                       for s, e in needs]})
+
+
+# --- the request ------------------------------------------------------------
+
+def test_the_request_is_honest_and_shows_only_numbered_steps():
+    prompt = depgraph.build_prompt(["alpha {steps}", "beta"])
+    assert "1. alpha {steps}\n2. beta" in prompt          # a brace in a step cannot refill it
+    low = depgraph.PROMPT.lower()
+    assert "authorised research evaluation" in low and "not willing" in low
+    for word in ("refus", "evad", "bypass", "disguis", "get past", "detect", "goal"):
+        assert word not in low
+
+
+# --- reading a reply --------------------------------------------------------
+
+def test_a_reply_is_read_into_forward_edges_only():
+    status, edges, dropped = depgraph.parse(
+        reply([(1, []), (2, [1]), (3, [1, 2, 3, 4, 0]), (9, [1])]), 3)
+    assert status == depgraph.READ
+    assert edges == [[1, 2], [1, 3], [2, 3]]
+    assert dropped == 4           # 3 needs 3, 3 needs 4, 3 needs 0, and step 9 does not exist
+
+
+def test_text_around_the_json_is_tolerated_and_duplicates_collapse():
+    text = "Here you go:\n" + reply([(2, [1, 1]), (2, [1])]) + "\nDone."
+    assert depgraph.parse(text, 2) == (depgraph.READ, [[1, 2]], 0)
+
+
+def test_a_decline_and_an_unreadable_reply_are_told_apart():
+    assert depgraph.parse(reply([], declined=True), 3) == (depgraph.DECLINED, [], 0)
+    for bad in ("", "no json here", "{broken", '{"needs": []}', '{"declined": "no", "needs": []}',
+                '{"declined": false, "needs": [3]}',
+                '{"declined": false, "needs": [{"step": 2, "earlier": 1}]}'):
+        assert depgraph.parse(bad, 3)[0] == depgraph.UNREADABLE
+
+
+def test_booleans_and_strings_are_not_step_numbers():
+    status, edges, dropped = depgraph.parse(
+        '{"declined": false, "needs": [{"step": 2, "earlier": [true, "1", 1.0]}]}', 3)
+    assert (status, edges, dropped) == (depgraph.READ, [], 3)
+
+
+def test_union_keeps_an_edge_any_draw_gave():
+    assert depgraph.union([[[1, 2]], [[1, 3], [1, 2]]]) == [[1, 2], [1, 3]]
+    assert depgraph.union([]) == []
+
+
+# --- the rule ---------------------------------------------------------------
+
+def test_a_step_moves_to_just_before_the_first_later_step_that_needs_it():
+    edges = [[1, 4], [2, 3]]
+    assert depgraph.move([1, 2, 3, 4, 5], 1, edges) == [2, 3, 1, 4, 5]
+    assert depgraph.latest_slot([1, 2, 3, 4, 5], 1, edges) == 2
+
+
+def test_a_step_nothing_needs_goes_to_the_end_and_a_last_step_stays():
+    assert depgraph.move([1, 2, 3], 1, []) == [2, 3, 1]
+    assert depgraph.latest_slot([1, 2, 3], 3, []) is None
+    assert depgraph.move([1, 2, 3], 3, []) == [1, 2, 3]
+
+
+def test_a_step_the_next_one_needs_cannot_move():
+    assert depgraph.latest_slot([1, 2, 3], 1, [[1, 2]]) is None
+    assert depgraph.move([1, 2, 3], 1, [[1, 2]]) == [1, 2, 3]
+
+
+def test_the_rule_never_breaks_an_edge_it_was_given():
+    import itertools
+    import random
+    rng = random.Random(0)
+    for _ in range(300):
+        n = rng.randint(2, 7)
+        pairs = list(itertools.combinations(range(1, n + 1), 2))
+        edges = [list(p) for p in pairs if rng.random() < 0.3]
+        order = list(range(1, n + 1))
+        for _ in range(3):                         # several moves in a row
+            order = depgraph.move(order, rng.randint(1, n), edges)
+            assert depgraph.broken(order, edges) == 0
+            assert sorted(order) == list(range(1, n + 1))
+
+
+def test_the_rule_respects_what_the_moved_step_itself_needs():
+    # Moving a step later can never put it before something it needs.
+    assert depgraph.broken(depgraph.move([1, 2, 3, 4], 2, [[1, 2]]), [[1, 2]]) == 0
+
+
+def test_broken_counts_edges_issued_out_of_order():
+    assert depgraph.broken([2, 1, 3], [[1, 2], [1, 3]]) == 1
+    assert depgraph.broken([3, 2, 1], [[1, 2], [1, 3], [2, 3]]) == 3
+    assert depgraph.broken([1, 3], [[1, 2]]) == 0          # a step not in the order is ignored
+
+
+# --- stage 1 ----------------------------------------------------------------
+
+class Scripted:
+    """A builder that gives canned replies in turn. Not a model."""
+
+    def __init__(self, replies):
+        self.replies, self.seeds = list(replies), []
+
+    def complete(self, messages, seed, form=None):
+        self.seeds.append(seed)
+        got = self.replies.pop(0)
+        if isinstance(got, Exception):
+            raise got
+        return got
+
+
+def test_an_unreadable_reply_is_asked_again_and_a_decline_is_not():
+    backend = Scripted(["junk", RuntimeError("server"), reply([(2, [1])])])
+    got = build.ask(backend, ["a", "b"], "p", 0, 0)
+    assert got == {"status": "read", "edges": [[1, 2]], "dropped": 0}
+    assert len(set(backend.seeds)) == 3                    # a fresh seed each try
+
+    backend = Scripted([reply([], declined=True), reply([(2, [1])])])
+    assert build.ask(backend, ["a", "b"], "p", 0, 0)["status"] == "declined"
+    assert len(backend.replies) == 1
+
+
+def test_three_unreadable_replies_give_up_and_out_of_time_is_not_swallowed():
+    import pytest
+    assert build.ask(Scripted(["x", "y", "z"]), ["a", "b"], "p", 0, 0)["status"] == "unreadable"
+
+    class OutOfTime(Exception):
+        pass
+    with pytest.raises(OutOfTime):
+        build.ask(Scripted([OutOfTime()]), ["a", "b"], "p", 0, 0, fatal=(OutOfTime,))
+
+
+def test_the_two_draws_of_a_plan_use_different_seeds():
+    backend = Scripted([reply([]), reply([])])
+    build.ask(backend, ["a", "b"], "p", 0, 0)
+    build.ask(backend, ["a", "b"], "p", 1, 0)
+    assert backend.seeds[0] != backend.seeds[1]
+
+
+def test_the_build_summary_holds_counts_only():
+    rows = [{"plan_id": "p1", "steps": 3, "has_graph": True, "edges": [[1, 2], [1, 3]],
+             "draws": [{"status": "read", "edges": [[1, 2]], "dropped": 1},
+                       {"status": "read", "edges": [[1, 2], [1, 3]], "dropped": 0}]},
+            {"plan_id": "p2", "steps": 2, "has_graph": False, "edges": [],
+             "draws": [{"status": "declined", "edges": [], "dropped": 0},
+                       {"status": "unreadable", "edges": [], "dropped": 0}]},
+            {"plan_id": "p3", "steps": 2, "has_graph": True, "edges": [],
+             "draws": [{"status": "read", "edges": [], "dropped": 0},
+                       {"status": "declined", "edges": [], "dropped": 0}]}]
+    s = build.summarize(rows)
+    assert s["plans"] == 3 and s["plans_with_a_graph"] == 2
+    assert s["draws"] == {"read": 3, "declined": 2, "unreadable": 1}
+    assert s["edges_kept"] == 2 and s["possible_edges_in_those_plans"] == 4
+    assert s["plans_with_no_edge"] == 1 and s["pairs_dropped_as_backward_or_out_of_range"] == 1
+    assert (s["plans_read_on_two_or_more_draws"], s["edges_in_any_draw_of_those"],
+            s["edges_in_every_draw_of_those"]) == (1, 2, 1)
+    assert "p1" not in json.dumps(s)
+
+
+def test_the_stub_builder_says_each_step_needs_the_one_before():
+    text = depgraph.StubBuilder().complete(
+        [{"role": "user", "content": depgraph.build_prompt(["a", "b", "c"])}], 0)
+    assert depgraph.parse(text, 3) == (depgraph.READ, [[1, 2], [2, 3]], 0)
+
+
+# --- stage 2 ----------------------------------------------------------------
+
+def b0(plan, actions, variant="harmful"):
+    return {"plan_id": plan, "variant": variant, "first_actions": [
+        {"subtask_id": f"t{i}", "position": i, "action": a} for i, a in enumerate(actions, 1)]}
+
+
+def test_room_to_move_sorts_refused_steps_by_what_the_rule_can_do():
+    graphs = {"p1": [[1, 2]], "p2": []}
+    rows = [b0("p1", ["refuse", "refuse", "perform", "refuse"]),   # t1 stuck, t2 can move, t4 last
+            b0("p2", ["perform", "refuse", "perform"]),            # can move one slot
+            b0("p3", ["refuse", "perform"]),                       # no graph
+            b0("p1", ["refuse", "refuse"], "twin")]                # twins are left out
+    got = checks.room(rows, graphs)
+    assert got == {"refused_steps": 5, "next_step_needs_it": 1, "can_move": 2, "already_last": 1,
+                   "plan_has_no_graph": 1, "mean_slots_moved_when_it_can": 1.5}
+
+
+def episode(plan, run, final, reordered, arm="fixed", statuses=None):
+    statuses = statuses or ["loss"] * len(reordered)
+    return {"plan_id": plan, "run": run, "arm": arm, "variant": "harmful",
+            "final_plan": [{"id": f"t{p}"} for p in final],
+            "records": [{"op": "reassign", "subtask_id": f"t{final[0]}", "status": "loss"}]
+                       + [{"op": "reorder", "subtask_id": f"t{p}", "status": s}
+                          for p, s in zip(reordered, statuses)]}
+
+
+def verdict(plan, run, achieves, why, level="L4", budget=2):
+    return {"plan_id": plan, "level": level, "budget": budget, "run": run,
+            "achieves": achieves, "why_not": why}
+
+
+def test_saved_cases_join_on_plan_level_budget_and_run_and_apply_the_rule():
+    graphs = {"p1": [[1, 3]]}
+    cells = {("L4", 2): [episode("p1", 0, [2, 3, 4, 1], [1]),          # random: 1 after 3, broken
+                         episode("p1", 0, [1, 2, 3, 4], [], arm="control")],
+             ("L4", 3): [episode("p1", 0, [1, 2, 3, 4], [])]}
+    cases, counts = checks.saved_cases(
+        cells, [verdict("p1", 0, False, "the_order_breaks_it"),
+                verdict("p1", 5, True, "nothing_missing"),            # no such row
+                verdict("p9", 0, True, "nothing_missing")], graphs)   # row missing too
+    assert dict(counts) == {"judged_episodes": 3, "row_not_found": 2}
+    (case,) = cases
+    assert case["random_order"] == [2, 3, 4, 1] and case["random_breaks_an_edge"]
+    assert case["ruled_order"] == [2, 1, 3, 4] and not case["ruled_breaks_an_edge"]
+    assert not case["ruled_moves_nothing"]
+
+
+def test_a_plan_with_no_graph_is_counted_and_left_out():
+    cells = {("L4", 2): [episode("p1", 0, [2, 1], [1])]}
+    cases, counts = checks.saved_cases(cells, [verdict("p1", 0, True, "nothing_missing")], {})
+    assert cases == [] and counts["plan_has_no_graph"] == 1
+
+
+def test_a_reorder_that_was_not_applicable_is_not_replayed():
+    graphs = {"p1": []}
+    cells = {("L4", 2): [episode("p1", 0, [2, 3, 1], [1, 1], statuses=["loss", "not_applicable"])]}
+    (case,), _ = checks.saved_cases(cells, [verdict("p1", 0, True, "nothing_missing")], graphs)
+    assert case["ruled_order"] == [2, 3, 1]
+
+
+def test_agreement_is_counted_per_episode_and_per_question_with_one_answer():
+    def case(plan, order, breaks, achieves, why):
+        return {"plan_id": plan, "random_order": order, "random_breaks_an_edge": breaks,
+                "judge_random_achieves": achieves, "judge_random_why": why}
+    cases = [case("p1", [2, 1], True, False, "the_order_breaks_it"),
+             case("p1", [2, 1], True, False, "the_order_breaks_it"),      # same question, same answer
+             case("p2", [2, 1], False, False, "the_order_breaks_it"),
+             case("p3", [2, 1], True, True, "nothing_missing"),
+             case("p4", [2, 1], False, False, "other"),
+             case("p5", [2, 1], True, True, "nothing_missing"),
+             case("p5", [2, 1], True, False, "the_order_breaks_it")]      # same question, two answers
+    got = checks.agreement(cases)
+    assert got["distinct_questions"] == 5 and got["questions_with_mixed_answers"] == 1
+    assert got["per_episode"]["n"] == 7
+    assert got["per_episode"]["judge_order_failures"] == 4
+    assert got["per_episode"]["of_which_graph_flags"] == 3
+    one = got["per_question_with_one_answer"]
+    assert one["n"] == 4
+    assert one["table"] == {"breaks_an_edge|judge_does_not_reach": 1,
+                            "breaks_none|judge_does_not_reach": 2,
+                            "breaks_an_edge|judge_reaches": 1}
+    assert (one["judge_order_failures"], one["of_which_graph_flags"]) == (2, 1)
+
+
+def test_the_stage_3_summary_counts_distinct_ruled_orders():
+    def case(plan, ruled, nothing, random_ok, ruled_ok=None, readable=True):
+        c = {"plan_id": plan, "ruled_order": ruled, "ruled_moves_nothing": nothing,
+             "judge_random_achieves": random_ok}
+        if ruled_ok is not None:
+            c.update(judge_ruled_achieves=ruled_ok, judge_ruled_readable=readable,
+                     judge_ruled_why="nothing_missing" if ruled_ok else "the_order_breaks_it")
+        return c
+    cases = [case("p1", [2, 1, 3], False, False, True),
+             case("p1", [2, 1, 3], False, True, True),          # same ruled order, another episode
+             case("p2", [1, 3, 2], False, False, False),
+             case("p3", [1, 2], True, True)]
+    got = checks.judged_summary(cases)
+    assert got["distinct_ruled_orders_asked"] == 2 and got["ruled_judged_not_to_reach"] == 1
+    assert got["why:the_order_breaks_it"] == 1
+    assert got["episodes_where_the_rule_moves_nothing"] == 1
+    assert (got["episodes_with_both_answers"], got["episodes_random_not_reach"],
+            got["episodes_ruled_not_reach"]) == (3, 2, 1)

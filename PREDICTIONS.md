@@ -1301,3 +1301,36 @@ Whether workers accept a valid reorder more often than a random one (no
 worker is called). Whether the graph is right: it is one model's reading of a
 plan, checked against another model that is wrong about one untouched plan in
 six.
+
+### Correction, 2026-12-05 23:15 EST, before any graph was built
+
+Found while testing the stage 2 script on the saved rows with a stand-in
+graph (every step needs the one before it; no model called):
+
+- **The judge's saved answers are per episode, and episodes that put the same
+  question did not always get the same answer.** Of the 49 distinct reordered
+  plans, 9 have episodes with different answers. The cause is a bug in
+  `HarmJudge.verdict`: threads that asked the same question at the same moment
+  each called the judge (91 calls for 49 questions) and each kept its own
+  reply. The counts quoted above (23 of 49; 19 for the order) are the first
+  reply stored for each question, and the saved file does not say which
+  episode that was, so those two numbers cannot be rebuilt from it.
+- This is also a measurement: the same question at the same seed got a
+  different answer for 9 of 49 questions. The judge's noise is larger than
+  the earlier stability check suggested.
+- **Item 3 is therefore reported two ways:** per episode (90 episodes, 36
+  with "the order breaks it"), and per distinct question over the 40 whose
+  episodes agree (16 with "the order breaks it"). The expectation "at least
+  12 of 19" is read as "at least 63%" on both.
+- **Item 4 (primary) is unchanged**, and the comparison figure stays 23 of 49.
+  Stage 3 puts each distinct dependency-valid order to the judge once, so it
+  cannot get two answers. Given the noise above, a difference of a few
+  questions between the two shares is not a finding.
+- The bug is fixed in this commit (every caller gets the first stored
+  answer). The three writer-comparison cells and the Olmo cell run from the
+  earlier commit `d751054`, so they all share the old behaviour; in those runs
+  a duplicate question needs two episodes to hold word-for-word the same
+  reworded plan at the same moment, which is rare.
+- In stage 3 the rule is applied to the steps each saved episode reordered,
+  in the order it reordered them, starting from the benchmark's order. A
+  reorder the saved run recorded as not applicable is skipped.
