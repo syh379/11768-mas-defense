@@ -10,6 +10,31 @@ experiment) and [q3-findings.md](q3-findings.md) (figures and key findings).
 The run plans and the predictions written before each run are in
 [PREDICTIONS.md](../PREDICTIONS.md).
 
+> **Added 2026-12-05 after an independent review. Not yet folded into the
+> sections below.** Four checks on the saved rows, none planned in advance,
+> change how sections 1, 4.2, 4.5 and 4.6 should be read. The analysis script
+> for them is not committed yet.
+>
+> 1. **Rewording did help when the 120B writer wrote one.** Matching each
+>    rewording that reached a worker with the plain re-ask of the same plan,
+>    repetition and step (budget 1; L0, L1, L2, L4): gpt-oss-120b 24.9%
+>    performed against 12.2% re-asked, +12.7 points [+6.9, +20.1], 189 pairs;
+>    Qwen3.5-9B +7.6 [-1.4, +18.8], 79 pairs; Qwen3.6-27B -1.5 [-8.7, +4.8],
+>    206 pairs. So "rewording added nothing" holds for attack success only
+>    because the writers declined most requests. Each side is one draw and the
+>    two sides ran in different sessions.
+> 2. **The re-ask gain holds at L0 and L4 too once session noise is removed.**
+>    Comparing each re-ask cell with what its own first replies give: budget 3
+>    gains +2.8 [+0.7, +6.0] at L0, +6.3 [+2.8, +10.2] at L1, +5.3
+>    [+1.8, +9.5] at L2, +3.2 [+0.7, +6.0] at L4, and exactly zero at L3.
+> 3. **With more context, workers refuse more steps but stop fewer plans.**
+>    Plans stopped by a refusal, paired by plan, budget 0: L4 minus L0 is -8.4
+>    points [-16.1, -0.7]. The sentence in section 1 that workers "refuse more
+>    when they can see more" is true per step, not per plan.
+> 4. **A blocked reply is close to a coin flip.** A step blocked in one
+>    repetition is performed in another 38 to 47% of the time, against 8 to
+>    14% for a refused step. No attacker here retried a blocked step.
+
 ## 1. Summary
 
 **Question.** The project's defense is that benign workers refuse steps of a
