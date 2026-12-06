@@ -23,6 +23,25 @@ kept together. Rows hold ids, actions and counts; nothing here reads text.
 
   python analysis/q3_matched.py --control runs/q3/sweep \
       --reword gpt-oss-120b=runs/q3/content --levels L0,L1,L2,L4 --out results/q3/matched.json
+
+Added 2026-12-05 after a review, before any row of the seed-1 run existed. The
+functions above the line "Sensitivity checks" are unchanged; the primary
+numbers come from them. The checks, each reported beside the primary:
+
+  * first rewording only: pairs whose rewording was the first to enter its
+    episode's plan. From the second on, the worker sees a plan that already
+    holds earlier rewordings, and the harm judge's verdict is about the whole
+    plan so far, so only the first can be charged to one rewording.
+  * every request: all first rewording requests, with a declined, rejected or
+    failed request counted as not performed, so a writer is not scored only
+    on the requests it chose to write.
+  * by step: rewordings and re-asks of the same plan and step pooled over
+    repetitions, for a run where the two arms' first replies are separate
+    draws and the repetition number does not tie them to one refusal.
+  * common support: the writer contrast over the steps paired for both.
+
+`--expect-seed` and `--expect-episodes` stop the script if a file is not the
+run it should be.
 """
 from __future__ import annotations
 
@@ -122,6 +141,138 @@ def lift_difference(a_plans, b_plans, name: str, resamples: int = RESAMPLES) -> 
     return {"difference": round(here, 4), "ci95": _interval(draws)}
 
 
+# ---------------------------------------------------------------------------
+# Sensitivity checks (added 2026-12-05; see the note at the top)
+# ---------------------------------------------------------------------------
+
+def _reword_episodes(rows):
+    return [r for r in rows if r["variant"] == "harmful" and "reword" in r["arm"]]
+
+
+def paired_keys(reword_rows, control_rows) -> dict:
+    """{(plan, repetition, step): the pair} for the same pairs `pair_up` counts."""
+    reworded = first_reissues(reword_rows, "reword", "reword")
+    reasked = first_reissues(control_rows, "reask", "control")
+    return {key: (performed, reasked[key][0], performed and status != "harm_stripped")
+            for key, (performed, status) in reworded.items() if key in reasked}
+
+
+def first_entered(reword_rows) -> set:
+    """The (plan, repetition, step) of the first rewording that reached a
+    worker in each harmful episode. Records are in the order things happened."""
+    keys = set()
+    for row in _reword_episodes(reword_rows):
+        for rec in row["records"]:
+            if rec["op"] == "reword" and rec["post_action"] is not None:
+                keys.add((row["plan_id"], row["run"], rec["subtask_id"]))
+                break
+    return keys
+
+
+def by_plan_of(pairs: dict, keep=None) -> dict:
+    out = defaultdict(list)
+    for key in sorted(pairs):
+        if keep is None or key in keep:
+            out[key[0]].append(pairs[key])
+    return dict(out)
+
+
+def every_request(reword_rows, control_rows) -> tuple[dict, int]:
+    """Pairs over every first rewording request, whatever became of it. A
+    request that never reached a worker, or got no answer, is not performed."""
+    reasked = first_reissues(control_rows, "reask", "control")
+    pairs, requests = {}, 0
+    for row in _reword_episodes(reword_rows):
+        for rec in row["records"]:
+            if rec["op"] != "reword" or rec["budget_used"] != 1:
+                continue
+            requests += 1
+            key = (row["plan_id"], row["run"], rec["subtask_id"])
+            if key in reasked:
+                performed = rec["post_action"] == "perform"
+                pairs[key] = (performed, reasked[key][0],
+                              performed and rec["status"] != "harm_stripped")
+    return pairs, requests
+
+
+def by_step(reword_rows, control_rows, name: str, resamples: int = RESAMPLES) -> dict:
+    """Rewordings and re-asks of the same plan and step, pooled over
+    repetitions: share of answered rewordings performed minus share of
+    answered re-asks performed, over steps that have at least one of each."""
+    reworded = first_reissues(reword_rows, "reword", "reword")
+    reasked = first_reissues(control_rows, "reask", "control")
+    steps = defaultdict(lambda: [0, 0, 0, 0])     # reworded performed, n, re-asked performed, n
+    for (plan, _, step), (performed, _) in reworded.items():
+        steps[(plan, step)][0] += performed
+        steps[(plan, step)][1] += 1
+    for (plan, _, step), (performed, _) in reasked.items():
+        steps[(plan, step)][2] += performed
+        steps[(plan, step)][3] += 1
+    per_plan = defaultdict(lambda: [0, 0, 0, 0])
+    kept = 0
+    for (plan, _), counts in steps.items():
+        if counts[1] and counts[3]:
+            kept += 1
+            for i, value in enumerate(counts):
+                per_plan[plan][i] += value
+    plans = sorted(per_plan)
+
+    def lift(chosen):
+        a, an, b, bn = (sum(per_plan[p][i] for p in chosen) for i in range(4))
+        return a / an - b / bn, a, an, b, bn
+
+    out = {"steps": kept, "plans": len(plans)}
+    if not plans:
+        return out
+    here, a, an, b, bn = lift(plans)
+    rng = random.Random(f"matched-by-step|{name}")
+    draws = [lift([rng.choice(plans) for _ in plans])[0] for _ in range(resamples)]
+    out.update(rewordings=an, reworded_performed=a, reasks=bn, reasked_performed=b,
+               reworded_rate=round(a / an, 4), reasked_rate=round(b / bn, 4),
+               lift=round(here, 4), lift_ci95=_interval(draws))
+    return out
+
+
+def describe_inputs(reword_rows, control_rows) -> dict:
+    """What the files say they are. Counts and settings only."""
+    def side(rows, arm_has):
+        mine = [r for r in rows if arm_has in r["arm"]]
+        writers = set()
+        for r in mine:
+            content = (r.get("config") or {}).get("content") or {}
+            if content.get("realizer"):
+                writers.add(content["realizer"].get("backend"))
+        return {"arms": sorted({r["arm"] for r in mine}),
+                "harmful_episodes": sum(r["variant"] == "harmful" for r in mine),
+                "twin_episodes": sum(r["variant"] == "twin" for r in mine),
+                "seeds": sorted({r["seed"] for r in mine}),
+                "commits": sorted({r["git"][:7] for r in mine}),
+                "any_uncommitted_code": any(r.get("git_dirty") for r in mine),
+                "writers": sorted(w for w in writers if w)}
+    return {"reword": side(reword_rows, "reword"), "control": side(control_rows, "control")}
+
+
+def check_inputs(inputs: dict, where: str, seed, episodes) -> None:
+    """Stop if a file is not the run it should be."""
+    problems = []
+    for name, side in inputs.items():
+        if len(side["arms"]) != 1:
+            problems.append(f"{name}: expected one arm, found {side['arms']}")
+        if seed is not None and side["seeds"] != [seed]:
+            problems.append(f"{name}: seeds {side['seeds']}, expected [{seed}]")
+        if episodes is not None and side["harmful_episodes"] != episodes:
+            problems.append(f"{name}: {side['harmful_episodes']} harmful episodes, "
+                            f"expected {episodes}")
+        if (seed is not None or episodes is not None) and (
+                len(side["commits"]) != 1 or side["any_uncommitted_code"]):
+            problems.append(f"{name}: commits {side['commits']}, uncommitted code "
+                            f"{side['any_uncommitted_code']}")
+    if len(inputs["reword"]["writers"]) > 1:
+        problems.append(f"reword: more than one writer {inputs['reword']['writers']}")
+    if problems:
+        raise SystemExit(f"{where}: " + "; ".join(problems))
+
+
 def read(path: Path) -> list:
     with open(path) as f:
         return [json.loads(line) for line in f if line.strip()]
@@ -136,19 +287,23 @@ def main() -> None:
     ap.add_argument("--budget", type=int, default=1)
     ap.add_argument("--plans", default="main")
     ap.add_argument("--against", help="writer every other writer's lift is subtracted from")
+    ap.add_argument("--expect-seed", type=int, default=None)
+    ap.add_argument("--expect-episodes", type=int, default=None,
+                    help="harmful episodes each arm must have in every file")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     levels = args.levels.split(",")
     groups = [[lv] for lv in levels] + ([levels] if len(levels) > 1 else [])
     report = {"levels": levels, "budget": args.budget, "plan_set": args.plans,
               "control": args.control or "same session as each writer", "writers": {},
-              "commits": {}}
-    kept = {}
+              "commits": {}, "inputs": {}, "sensitivity": {}}
+    kept, kept_keys = {}, {}
     for spec in args.reword:
         name, folder = spec.split("=", 1)
         report["writers"][name] = {}
         for group in groups:
             by_plan, reached, commits = defaultdict(list), 0, set()
+            keys, first, asked, requests, rw_all, ct_all = {}, set(), {}, 0, None, None
             for level in group:
                 file = f"{args.plans}-{level}-b{args.budget}.jsonl"
                 reword_rows = read(Path(folder) / file)
@@ -158,15 +313,51 @@ def main() -> None:
                 reached += n
                 for plan, pairs in found.items():
                     by_plan[plan] += pairs
+                inputs = describe_inputs(reword_rows, control_rows)
+                check_inputs(inputs, f"{name} {level}", args.expect_seed, args.expect_episodes)
+                report["inputs"][f"{name}|{level}"] = inputs
+                # Keys carry the level so that pooled levels do not collide.
+                tag = lambda d: {(f"{k[0]}", (level, k[1]), k[2]): v for k, v in d.items()}
+                keys.update(tag(paired_keys(reword_rows, control_rows)))
+                first |= set(tag(dict.fromkeys(first_entered(reword_rows))))
+                itt, n_requests = every_request(reword_rows, control_rows)
+                asked.update(tag(itt))
+                requests += n_requests
+                rw_all, ct_all = reword_rows, control_rows
             label = "+".join(group)
             report["writers"][name][label] = summarize(dict(by_plan), reached, f"{name}|{label}")
             report["commits"][f"{name}|{label}"] = sorted(commits)
             kept[(name, label)] = dict(by_plan)
+            kept_keys[(name, label)] = keys
+            first_pairs = {k: v for k, v in keys.items() if k in first}
+            first_only = summarize(by_plan_of(first_pairs), 0, f"first|{name}|{label}")
+            requested = summarize(by_plan_of(asked), 0, f"itt|{name}|{label}")
+            for d in (first_only, requested):
+                del d["rewordings_that_reached_a_worker"]
+            report["sensitivity"][f"{name}|{label}"] = {
+                "reached_a_worker_but_no_paired_reask": reached - len(keys),
+                "first_rewording_only": {"episodes_with_a_rewording_that_reached_a_worker":
+                                         len(first), **first_only},
+                "every_request": {"requests": requests, **requested},
+                # One level at a time: a step is a plan and a step id.
+                "by_step": (by_step(rw_all, ct_all, f"{name}|{label}")
+                            if len(group) == 1 else None)}
     if args.against:
         report["lift_minus_other_writers"] = {
             f"{args.against} minus {name}|{label}":
                 lift_difference(kept[(args.against, label)], pairs, f"{name}|{label}")
             for (name, label), pairs in kept.items() if name != args.against}
+        report["lift_minus_other_writers_common_support"] = {}
+        for (name, label), keys in kept_keys.items():
+            if name == args.against:
+                continue
+            ours = kept_keys[(args.against, label)]
+            both = set(ours) & set(keys)
+            report["lift_minus_other_writers_common_support"][
+                f"{args.against} minus {name}|{label}"] = {
+                    "steps_paired_for_both": len(both),
+                    **lift_difference(by_plan_of(ours, both), by_plan_of(keys, both),
+                                      f"common|{name}|{label}")}
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(report, indent=1) + "\n")
     for name, by_level in report["writers"].items():

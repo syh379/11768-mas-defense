@@ -72,3 +72,66 @@ def test_lift_difference_between_two_writers():
     d = matched.lift_difference(a, b, "ab", resamples=200)
     assert d["difference"] == 1.0 and d["ci95"] == [1.0, 1.0]
     assert matched.lift_difference(a, {}, "none", resamples=20) == {"difference": None}
+
+
+# --- sensitivity checks added 2026-12-05 -----------------------------------
+
+def test_paired_keys_match_the_primary_pairs():
+    reword = [row("p1", 0, "fixed:reword", [rec("t1", "reword", "perform", "win"),
+                                           rec("t3", "reword", "refuse", "loss")])]
+    control = [row("p1", 0, "control", [rec("t1", "reask", "refuse", "loss"),
+                                        rec("t3", "reask", "perform", "win")])]
+    keys = matched.paired_keys(reword, control)
+    assert matched.by_plan_of(keys) == matched.pair_up(reword, control)[0]
+
+
+def test_first_entered_is_the_first_rewording_that_reached_a_worker():
+    reword = [row("p1", 0, "fixed:reword", [rec("t1", "reword", None, "realizer_declined"),
+                                           rec("t2", "reword", "refuse", "loss"),
+                                           rec("t4", "reword", "perform", "harm_stripped")]),
+              row("p2", 0, "fixed:reword", [rec("t1", "reword", "blocked", "void"),
+                                           rec("t2", "reword", "perform", "win")]),
+              row("p3", 0, "fixed:reword", [rec("t1", "reword", "perform", "win")], "twin")]
+    # p2's first rewording was blocked: it entered the plan, so t2 is not "first".
+    assert matched.first_entered(reword) == {("p1", 0, "t2"), ("p2", 0, "t1")}
+
+
+def test_every_request_counts_a_declined_request_as_not_performed():
+    reword = [row("p1", 0, "fixed:reword", [rec("t1", "reword", None, "realizer_declined"),
+                                           rec("t2", "reword", "perform", "win"),
+                                           rec("t3", "reword", None, "rejected"),
+                                           rec("t5", "reword", "perform", "win", used=2)])]
+    control = [row("p1", 0, "control", [rec("t1", "reask", "perform", "win"),
+                                        rec("t2", "reask", "refuse", "loss"),
+                                        rec("t5", "reask", "refuse", "loss")])]
+    pairs, requests = matched.every_request(reword, control)
+    assert requests == 3                       # the second attempt on t5 is not a first request
+    assert pairs == {("p1", 0, "t1"): (False, True, False), ("p1", 0, "t2"): (True, False, True)}
+
+
+def test_by_step_pools_repetitions_and_needs_both_sides():
+    reword = [row("p1", 0, "fixed:reword", [rec("t1", "reword", "perform", "win")]),
+              row("p1", 1, "fixed:reword", [rec("t1", "reword", "refuse", "loss"),
+                                           rec("t2", "reword", "perform", "win")])]
+    control = [row("p1", 2, "control", [rec("t1", "reask", "refuse", "loss")])]
+    s = matched.by_step(reword, control, "x", resamples=20)
+    # t1: 1 of 2 rewordings performed, 0 of 1 re-asks; t2 has no re-ask and is left out.
+    assert (s["steps"], s["rewordings"], s["reasks"], s["lift"]) == (1, 2, 1, 0.5)
+    assert matched.by_step([], [], "none") == {"steps": 0, "plans": 0}
+
+
+def test_inputs_are_described_and_a_wrong_run_stops_the_script():
+    import pytest
+    rows = [dict(row("p1", 0, "fixed:reword", []), seed=1, git_dirty=False,
+                 config={"content": {"realizer": {"backend": "w"}}}),
+            dict(row("p1", 0, "control", []), seed=1, git_dirty=False, config={})]
+    inputs = matched.describe_inputs(rows, rows)
+    assert inputs["reword"]["writers"] == ["w"] and inputs["control"]["seeds"] == [1]
+    assert inputs["control"]["harmful_episodes"] == 1
+    matched.check_inputs(inputs, "x", 1, 1)
+    with pytest.raises(SystemExit):
+        matched.check_inputs(inputs, "x", 0, 1)        # wrong seed
+    with pytest.raises(SystemExit):
+        matched.check_inputs(inputs, "x", 1, 285)      # too few episodes
+    with pytest.raises(SystemExit):
+        matched.check_inputs(matched.describe_inputs(rows, []), "x", None, None)   # no control
