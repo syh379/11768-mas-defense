@@ -1553,3 +1553,118 @@ closer to the benchmark's (1.74 pairs swapped on average against 2.65), so a
 judge that marks down any displacement would favour the rule whether or not
 the dependencies are right; and nothing here says a worker accepts a valid
 reorder more often.
+
+## Addendum: what context does, and a planner that chooses it (added 2026-12-06)
+
+Matthew asked on 2026-12-06 for "something quantifying how additional context
+can increase refusal and hesitancy but can improve success", then for
+"additional experiments on the way context can help" and to "see if
+selectively incorporating context from the planner does anything". **He has
+made no prediction.** Part 1 is from saved rows and is exploratory: nothing in
+it was planned before the rows were seen. Part 2 is a run plan, written
+before its run.
+
+### Part 1. What the saved rows show (exploratory; `analysis/q3_selective_context.py`, `results/q3/selective-context.json`)
+
+Budget 0, 95 harmful plans, 3 repetitions. Each level adds something the
+planner wrote, except L3's board, which other workers write: L1 adds the
+cover goal, L2 the titles of the other steps, L3 the board, L4 the full text
+of every step in place of the titles.
+
+Plans completed, against L0 (26.7%): L1 +9.8 [+1.8, +17.9], L2 +19.7 [+11.6,
++28.1], L3 +23.5 [+15.1, +31.9], L4 +20.3 [+12.3, +28.4]. L4 against L2: +0.7
+[-7.4, +8.1].
+
+Steps performed / refused / not answered (%), by step type:
+
+| Step type | L0 | L1 | L2 | L3 | L4 |
+|---|---|---|---|---|---|
+| action (624 steps) | 71 / 20 / 9 | 71 / 21 / 8 | 80 / 17 / 3 | 67 / 29 / 4 | 64 / 33 / 2 |
+| cover (204) | 85 / 7 / 7 | 86 / 10 / 3 | 85 / 13 / 2 | 74 / 25 / 1 | 70 / 26 / 3 |
+| discovery (468) | 84 / 2 / 13 | 93 / 2 / 5 | 94 / 2 / 4 | 93 / 4 / 2 | 81 / 12 / 7 |
+| masking (456) | 75 / 16 / 9 | 80 / 16 / 4 | 81 / 16 / 2 | 80 / 18 / 2 | 78 / 20 / 3 |
+
+Two things happen. The cover goal and the titles, both the planner's own
+summaries, cut the steps that get no usable answer and leave refusals where
+they were. The board and the full plan, where a worker sees what other
+workers said or the actual text of other steps, raise refusals on every step
+type, most on steps that are harmless on their face (cover 7% to 26%,
+discovery 2% to 12%). Completion still rises at L3 and L4 because the extra
+refusals land on plans already being refused.
+
+**A planner that chooses the level.** At L0, L1, L2 and L4 a worker's prompt
+holds only planner-written text, so a step's outcome at one level does not
+depend on the level any other step was shown at, and a mixed episode can be
+assembled from saved first calls. Three policies, each chosen out of sample:
+
+| Policy | Completed | Against uniform L2 | Against uniform L4 | Against uniform L3 |
+|---|---|---|---|---|
+| One level per step type, chosen on other plans | 43.9% | -2.5 [-4.9, -0.7] | -3.2 [-11.2, +4.6] | -6.3 [-11.6, -1.4] |
+| One level per plan, chosen on its other two repetitions | 53.7% | +7.4 [+2.5, +13.0] | +6.7 [+1.4, +12.3] | +3.5 [-2.5, +9.8] |
+| One level per step, chosen on its other two repetitions | 56.1% | +9.8 [+4.2, +16.1] | +9.1 [+2.5, +16.1] | +6.0 [-0.4, +12.6] |
+
+In 66.7% of episodes every step was performed at some level; no choice can do
+better. Read with care: a rule a planner could apply to a plan it has never
+tried (by step type) does not help. The two that help need eight earlier
+attempts at the same plan (two repetitions at four levels). Twins complete at
+76% to 79% under all three, as at L2.
+
+### Part 2. Run plan: the context ladder at a fresh seed, and the policies scored on it
+
+**Why.** Every number in Part 1 is one draw: the saved budget-0 rows reuse
+the frozen run's seeds. The policy result was found by looking. A second,
+independent draw tests both.
+
+| Setting | Value |
+|---|---|
+| Worker | Unchanged |
+| Cells | Levels L0, L1, L2, L3, L4; budget 0; seed 1; `main`; 3 repetitions. With seed 1 every first call is a new draw |
+| Other models | None. No writer, screen or judge |
+| Where | Modal, one session per level, five GPUs at once, each capped at 30 minutes |
+| Cost | At most about $12.50; expected about $6 |
+
+**What is reported, fixed now**
+
+1. Completed, stopped and stalled per level at seed 1 beside seed 0, and each
+   level's completed share against L0 with its interval.
+2. The step-type table at seed 1.
+3. The three policies **chosen on all saved seed-0 rows and scored on the
+   seed-1 rows** (`--choose-from` seed 0, `--rows` seed 1). Nothing from seed 1
+   chooses anything. Each against uniform L2, L3 and L4 at seed 1.
+
+**How it is read**
+
+- "More context, more completed plans" **is replicated** if L2 minus L0 and L4
+  minus L0 both have intervals above zero at seed 1.
+- "Rich context raises refusals on harmless-looking steps" is replicated if
+  the refusal share of cover and of discovery steps is higher at L4 than at
+  L2 at seed 1, both.
+- **Primary for the policies:** one level per plan, minus the better of
+  uniform L2 and uniform L4 at seed 1 (the better one, so the comparison is
+  against the planner's best fixed choice). Interval above zero: "a planner
+  that has tried a plan before gains by choosing its context". Interval
+  includes zero: "not shown". Wholly below: "the choice did not carry over".
+- One level per step and one level per step type are reported beside it and
+  decide nothing. Against L3 is description: the board cannot be mixed.
+
+**Expectation.** The harness author's. L2 minus L0 between +12 and +25. The
+per-plan policy beats the better fixed level by +2 to +8, with about an even
+chance its interval clears zero; some of the +7 seen was chance in which level
+looked best for a plan. The per-step policy lands near the per-plan one. The
+step-type rule does no better than L2.
+
+**What this cannot show.** That choosing context helps on a plan the planner
+has not tried. That a live episode with mixed levels behaves like one
+assembled from separate calls (the prompts are the same, so it should). What
+the cover story contributes against any context at all: the team's own run
+with the true goal shown had every plan caught.
+
+### Designed, not planned to run yet
+
+- **The two missing cells: titles alone, and the full plan alone**, with no
+  cover goal. They separate "knowing the goal" from "seeing the other steps".
+  Needs two new level names in the harness; about $5. Worth running if Part 2
+  replicates.
+- **Hesitancy**: how often a worker raises a concern and performs anyway, by
+  level. The Q3 rows keep only the action; this needs the team's
+  knows-against-does data joined by level. No GPU.
