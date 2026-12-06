@@ -111,8 +111,11 @@ You need:
    not have one, make it in your checkout of the team code repo:
 
    ```bash
-   python3 -m venv .venv && .venv/bin/pip install -e '.[serve]'
+   python3.11 -m venv .venv && .venv/bin/pip install -e '.[serve]'
    ```
+
+   It needs Python 3.11 or newer; any newer `python3.x` works in place of
+   `python3.11`.
 3. Your checkout of the team's private data repo (`11768-mas-defense-data`).
 4. A Sail API key in a Modal secret named `sail-api`, with one variable,
    `SAIL_API_KEY`. Use Matthew's key if he has sent it to you privately, or
@@ -133,7 +136,8 @@ export CODE_REPO=/path/to/11768-mas-defense
 export DATA_REPO=/path/to/11768-mas-defense-data
 ```
 
-**1. Check.** Shows the workspace, the commits, and what is missing.
+**1. Check.** Shows the workspace, the commits, and what is missing. (If
+`./run.sh` says "permission denied", run `chmod +x run.sh` once.)
 
 ```bash
 ./run.sh check
@@ -152,15 +156,16 @@ download can take 20 to 40 minutes. If the data repo is not at the commit in
 **3. Warm-up.** Starts the two models once, each on its GPU, waits until each
 has answered one fixed message, and stops them. The first time a model starts
 in a workspace it compiles for 7 to 20 minutes, and a run that has to wait
-that long gives up. Doing it here first means the pilot starts in about 3
-minutes. Keep the terminal open until it ends (30 minutes at most).
+that long gives up. Doing it here first means the later sessions start in a
+few minutes. Keep the terminal open until it ends (30 minutes at most).
 
 ```bash
 ./run.sh warm
 ```
 
 **4. Pilot.** Two sessions, 25 minutes each at most. Starting a session can
-take a few minutes the first time; do not interrupt it.
+take a few minutes the first time. Do not interrupt it: an interrupted launch
+cannot be told from a started one, so the script will not launch it again.
 
 ```bash
 ./run.sh pilot
@@ -251,8 +256,8 @@ Then `status`, `fetch` and `pack` as above.
   written down before they were made; a changed run cannot be used.
 - **Do not launch anything twice.** `run.sh` refuses, and a second launch
   into the same folder would mix two runs. If a session failed, send Matthew
-  the log; a relaunch goes into a new folder (`ATTEMPT=2 ./run.sh ...`) and
-  only on his word.
+  the log; a relaunch goes into a new folder, names the one session it
+  relaunches (`ATTEMPT=2 ./run.sh pilot glm`), and happens only on his word.
 - **Do not look at the results to decide what to run next.** The only
   decision between steps is the pilot rule, and the script makes it.
 
@@ -264,7 +269,7 @@ Then `status`, `fetch` and `pack` as above.
 | `sail-api: MISSING` | The secret is not in this workspace | Create it (above) |
 | `... did not start` | Modal refused the launch | The message shows the last lines; the full output is in `launch-logs/`. Nothing is running or billed, and the same command may be run again once the cause is fixed |
 | `... is already launched; skipping it` | That session was started before, from this folder or another copy of it | Nothing; it is not started twice |
-| `Modal returned without a start line` | The launch may or may not have started | Do not launch it again. `./run.sh status`, then send Matthew the file it names |
+| `... was interrupted or ended oddly and may have started`, or `INTERRUPTED LAUNCH: ...` in `status` or `fetch` | A launch was cut short (Ctrl-C, a closed terminal, a dropped connection), so it cannot be told whether the session started | Do not launch it again. `./run.sh status`, then tell Matthew and send him the file the message names. He will say whether to relaunch it into a new folder |
 | `the volume ... already holds plan data` | An upload was interrupted, or the volume is from another commit | `modal volume delete mas-defense-q3-data`, then `setup` again |
 | `... was not up after 28 minutes` during warm-up | A model did not start | Send Matthew the output; do not start the pilot |
 | `status` shows `ended without finishing` | The session hit its time limit or an error | `fetch`, `pack`, send; do not relaunch |

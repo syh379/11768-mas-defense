@@ -2377,7 +2377,9 @@ What is new, and decided here with no row in existence:
   `open_backends` and `warm_up`, and its wiring is tested with stand-ins.
 - **No launch twice.** A launch is written down before Modal is asked and is
   refused if it is written down or if its log is on the volume. A launch
-  Modal refuses is struck out and may be tried again. `tests/test_handoff_run.py`
+  Modal refuses outright is struck out and may be tried again; one that was
+  interrupted, or that ended oddly after it may have started, stays written
+  down and is relaunched only into a new folder on Matthew's word. `tests/test_handoff_run.py`
   runs the script against a stand-in for Modal and holds the three launch
   commands to the text above.
 - **The teammate reads no result.** They send back the rows, reports and

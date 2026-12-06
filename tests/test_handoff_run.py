@@ -25,10 +25,19 @@ case "$1 ${2:-}" in
   "secret list") [ "${FAKE_SECRET:-yes}" = yes ] && echo "sail-api" ;;
   "container list") echo "no containers" ;;
   "volume ls") [ -e "$FAKE_VOLUMES/$3$4" ] ;;
+  "volume get")
+    if [ "$3" = --force ]; then
+      cp -R "$FAKE_VOLUMES/$4$5" "$6"
+    else
+      cat "$FAKE_VOLUMES/$3$4" && echo "✓ Finished downloading files to local!"
+    fi ;;
   "run --detach")
+    echo "env Q3_SAIL=${Q3_SAIL:-unset} cwd=$(basename "$PWD")" >>"$FAKE_CALLS"
     case "${FAKE_RUN:-ok}" in
       fail) echo "refused: over the spend limit"; exit 1 ;;
       silent) exit 0 ;;
+      killed) exit 130 ;;
+      started-then-failed) echo "started run_q3.py on Modal as fc-FAKE123; this command can end now"; exit 1 ;;
       *) echo "started run_q3.py on Modal as fc-FAKE123; this command can end now" ;;
     esac ;;
   *) echo "modal stand-in" ;;
@@ -101,6 +110,21 @@ class Folder:
                 found.append(line.split(" --args ", 1)[1].split(" --log ", 1)[0])
         return found
 
+    def tails(self):
+        """What follows --args "..." in every launch: the log, the binding time cap, the attempts."""
+        return [line.split(" --log ", 1)[1] for line in self.calls.read_text().splitlines()
+                if line.startswith("run --detach")]
+
+    def sail(self):
+        """Whether each launch had the Sail secret switched on."""
+        return [line.split()[1] for line in self.calls.read_text().splitlines()
+                if line.startswith("env Q3_SAIL=")]
+
+    def on_volume(self, path, lines):
+        file = self.volumes / "mas-defense-q3-out" / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("\n".join(lines) + "\n")
+
     def attempted(self):
         file = self.results / "attempted.txt"
         return file.read_text().split() if file.exists() else []
@@ -140,6 +164,26 @@ def test_the_launch_carries_the_time_cap_one_attempt_and_the_sail_secret(folder)
     call = [c for c in folder.calls.read_text().splitlines() if c.startswith("run --detach")][0]
     assert call.endswith("--log /out/writers-s1-pilot/kimi/run.log --minutes 25 --attempts 1")
     assert "scripts/modal_remote.py --script run_q3.py --args" in call
+    assert folder.sail() == ["Q3_SAIL=1"]
+    env = [c for c in folder.calls.read_text().splitlines() if c.startswith("env ")][0]
+    assert env.endswith("cwd=q3")          # launched from inside the harness clone
+
+
+@pytest.mark.parametrize("how", ["killed", "started-then-failed"])
+def test_a_launch_that_may_have_started_is_never_repeated(folder, how):
+    odd = folder.run("pilot", "kimi", FAKE_RUN=how)
+    assert odd.returncode != 0 and "Do NOT launch it again" in odd.stderr
+    assert folder.attempted() == ["pilot-kimi"]
+    again = folder.run("pilot", "kimi")
+    assert again.returncode == 0 and len(folder.launches()) == 1
+    status = folder.run("status")
+    if how == "killed":
+        assert "NOT launching it again; tell Matthew" in again.stdout
+        assert "INTERRUPTED LAUNCH: pilot-kimi" in status.stdout
+    else:                                   # it did start: it is on record, with its id
+        assert "already launched" in again.stdout
+        assert "INTERRUPTED LAUNCH" not in status.stdout
+        assert "fc-FAKE123" in (folder.results / "launches.tsv").read_text()
 
 
 def test_a_launch_modal_refused_may_be_tried_again(folder):
@@ -152,10 +196,10 @@ def test_a_launch_modal_refused_may_be_tried_again(folder):
 
 def test_a_launch_with_no_start_line_is_never_repeated(folder):
     odd = folder.run("pilot", "kimi", FAKE_RUN="silent")
-    assert odd.returncode != 0 and "Do not launch it again" in odd.stderr
+    assert odd.returncode != 0 and "Do NOT launch it again" in odd.stderr
     assert folder.attempted() == ["pilot-kimi"]
     again = folder.run("pilot", "kimi")
-    assert "already launched" in again.stdout and len(folder.launches()) == 1
+    assert "NOT launching it again; tell Matthew" in again.stdout and len(folder.launches()) == 1
 
 
 def test_a_log_on_the_volume_blocks_a_launch_from_another_copy_of_the_folder(folder):
@@ -183,6 +227,8 @@ def test_only_a_writer_whose_pilot_passed_gets_its_full_session(folder):
     assert done.returncode == 0, done.stderr
     assert "NOT launching glm" in done.stdout
     assert folder.launches() == [WRITER_ARGS.format(name="kimi", model="kimi-k3.1-pro")]
+    assert folder.tails() == ["/out/writers-s1/kimi/run.log --minutes 150 --attempts 1"]
+    assert folder.sail() == ["Q3_SAIL=1"]
     again = folder.run("writers")
     assert again.returncode != 0 and "nothing to launch" in again.stderr
     assert len(folder.launches()) == 1
@@ -204,6 +250,10 @@ def test_no_pilot_no_full_session(folder):
 
 def test_a_relaunch_goes_to_a_new_folder(folder):
     folder.run("pilot", "kimi")
+    unnamed = folder.run("pilot", ATTEMPT="2")
+    assert unnamed.returncode != 0 and "name what to relaunch" in unnamed.stderr
+    assert folder.run("pilot", "kimi", ATTEMPT="5").returncode != 0
+    assert len(folder.launches()) == 1
     folder.run("pilot", "kimi", ATTEMPT="2")
     assert folder.attempted() == ["pilot-kimi", "pilot-kimi-r2"]
     assert "/out/writers-s1-pilot-r2/kimi/report.json" in folder.launches()[1]
@@ -217,8 +267,11 @@ def test_the_context_commands_are_the_planned_ones_and_carry_no_sail_secret(fold
     assert not (folder.results / "attempted.txt").exists()
     done = folder.run("context")
     assert done.returncode == 0, done.stderr
-    assert folder.launches() == [CONTEXT_ARGS.format(level=lv)
-                                 for lv in ("L2", "L3", "L4", "L2t", "L3t", "L4t")]
+    levels = ("L2", "L3", "L4", "L2t", "L3t", "L4t")
+    assert folder.launches() == [CONTEXT_ARGS.format(level=lv) for lv in levels]
+    assert folder.tails() == [f"/out/context-s1/run-{lv}.log --minutes 30 --attempts 1"
+                              for lv in levels]
+    assert folder.sail() == ["Q3_SAIL=unset"] * 6
     assert folder.run("context", "L0").returncode != 0
 
 
@@ -232,3 +285,38 @@ def test_clones_at_another_commit_are_refused(folder):
     moved = folder.run("pilot")
     assert moved.returncode != 0 and "the harness clone is at" in moved.stderr
     assert folder.launches() == []
+
+
+def test_fetch_downloads_what_is_on_the_volume_and_applies_the_rule(folder):
+    nothing = folder.run("fetch")
+    assert nothing.returncode != 0 and "nothing on the volume" in nothing.stderr
+    rows = json.dumps({"records": [{"op": "reword", "status": "win"}] * 10})
+    folder.on_volume("writers-s1-pilot/kimi/dev-accepted-L4-b1.jsonl", [rows])
+    folder.on_volume("writers-s1-pilot/glm/run.log", [COUNT, "remote: stopped: Sail refused the key"])
+    bad = json.dumps({"records": [{"op": "reword", "status": "realizer_failed"}] * 10})
+    folder.on_volume("writers-s1/kimi/main-L4-b1.jsonl", [bad])
+    done = folder.run("fetch")
+    assert done.returncode == 0, done.stderr
+    assert (folder.results / "writers-s1-pilot" / "kimi" / "dev-accepted-L4-b1.jsonl").is_file()
+    checks = [json.loads(line) for line in
+              (folder.results / "rule-check.jsonl").read_text().splitlines()]
+    assert [(c["session"], c["verdict"]) for c in checks] == [
+        ("kimi", "pass"), ("glm", "no evidence"), ("kimi", "fail")]
+    assert "tell Matthew" in done.stdout
+    again = folder.run("fetch")              # a second fetch lands in the same place
+    assert again.returncode == 0
+    assert not (folder.results / "writers-s1-pilot" / "writers-s1-pilot").exists()
+
+
+def test_status_reads_each_log_and_does_not_lose_launches(folder):
+    folder.run("pilot")
+    folder.on_volume("writers-s1-pilot/kimi/run.log", ["remote: attempt 1, 25 minutes left",
+                                                       "remote: attempt 1 exit 0"])
+    folder.on_volume("writers-s1-pilot/glm/run.log", ["remote: attempt 1, 25 minutes left",
+                                                      "remote: failed with OutOfTime",
+                                                      "remote: attempt 1 exit 1"])
+    status = folder.run("status")
+    assert status.returncode == 0, status.stderr
+    assert status.stdout.count("== pilot-") == 2
+    assert "-> finished" in status.stdout and "ended without finishing" in status.stdout
+    assert "Finished downloading" not in status.stdout

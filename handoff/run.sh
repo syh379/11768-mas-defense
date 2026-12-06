@@ -18,7 +18,7 @@
 #   MODAL       the modal command (default: CODE_REPO's .venv, else `modal` on PATH)
 #   PYTHON      a python that can `import modal` (default: the one next to MODAL)
 #   MODAL_PROFILE  the Modal profile to use, if not your active one
-#   ATTEMPT=2   relaunch into a new folder; only when Matthew says so
+#   ATTEMPT=2   relaunch one named session into a new folder; only when Matthew says so
 #   YES=1       do not ask before starting GPU sessions
 #   DRY=1       print the launch commands and start nothing
 set -euo pipefail
@@ -33,7 +33,11 @@ LOGS="$HERE/launch-logs"
 DATA_VOLUME=mas-defense-q3-data
 OUT_VOLUME=mas-defense-q3-out
 SUF=""
-[ "${ATTEMPT:-1}" = 1 ] || SUF="-r${ATTEMPT}"
+case "${ATTEMPT:-1}" in
+  1) ;;
+  2|3|4) SUF="-r${ATTEMPT}" ;;
+  *) echo "run.sh: ATTEMPT must be 2, 3 or 4" >&2; exit 1 ;;
+esac
 
 die() { echo "run.sh: $*" >&2; exit 1; }
 
@@ -68,8 +72,22 @@ workspace() { "$MODAL" profile current 2>/dev/null || echo unknown; }
 # A launch is recorded here before Modal is asked, so an interrupted launch is not repeated.
 attempted() { [ -f "$RESULTS/attempted.txt" ] && grep -qxF "$1" "$RESULTS/attempted.txt"; }
 
+recorded() { [ -f "$RESULTS/launches.tsv" ] && cut -f2 "$RESULTS/launches.tsv" | grep -qxF "$1"; }
+
 launched() {  # launched <label with suffix> <path of its log on the out volume>
   attempted "$1" || on_volume "$OUT_VOLUME" "$2"
+}
+
+skip_note() {  # why a launched label is not launched again
+  if attempted "$1" && ! recorded "$1"; then
+    echo "$1: an earlier launch was interrupted and may or may not have started. NOT launching it again; tell Matthew."
+  else
+    echo "$1 is already launched; skipping it"
+  fi
+}
+
+named() {  # a relaunch names what it relaunches
+  [ -z "$SUF" ] || [ "$1" -gt 0 ] || die "with ATTEMPT, name what to relaunch, for example: ATTEMPT=2 ./run.sh pilot glm"
 }
 
 on_volume() { "$MODAL" volume ls "$1" "$2" >/dev/null 2>&1; }
@@ -112,24 +130,43 @@ launch() {  # launch <label> <folder on the out volume> <log name> <minutes> <sa
   mkdir -p "$LOGS" "$RESULTS"
   echo "$label$SUF" >>"$RESULTS/attempted.txt"
   echo "starting $label$SUF (this can take a few minutes the first time; do not interrupt it) ..."
-  if ! (
+  local code=0 interrupted=0
+  trap 'interrupted=1' INT TERM
+  (
     cd "$WORK/q3"
     export Q3_CLONE="$WORK/q3" CODE_CLONE="$WORK/code"
     if [ "$sail" = 1 ]; then export Q3_SAIL=1; else unset Q3_SAIL; fi
     "$MODAL" run --detach scripts/modal_remote.py --script run_q3.py \
       --args "$args" --log "$log" --minutes "$minutes" --attempts 1
-  ) >"$file" 2>&1 </dev/null; then
-    # Modal refused or failed before anything was started: this launch may be tried again.
-    grep -vxF "$label$SUF" "$RESULTS/attempted.txt" >"$RESULTS/attempted.tmp" || true
-    mv "$RESULTS/attempted.tmp" "$RESULTS/attempted.txt"
-    tail -n 15 "$file" >&2
-    die "$label$SUF did not start; nothing is running for it. The full output is in $file"
-  fi
+  ) >"$file" 2>&1 </dev/null || code=$?
+  trap - INT TERM
   started="$(grep -o 'started run_q3.py on Modal as [A-Za-z0-9-]*' "$file" | tail -n 1 || true)"
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$label$SUF" "$log" \
-    "${started:+${started##* }}" "$Q3_COMMIT" "$CODE_COMMIT" "$(workspace)" >>"$RESULTS/launches.tsv"
-  [ -n "$started" ] || { tail -n 15 "$file" >&2; die "$label$SUF: Modal returned without a start line. Do not launch it again; send $file to Matthew."; }
-  echo "  $started"
+  if [ -n "$started" ]; then
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$label$SUF" "$log" \
+      "${started##* }" "$Q3_COMMIT" "$CODE_COMMIT" "$(workspace)" >>"$RESULTS/launches.tsv"
+  fi
+  if [ "$code" = 0 ] && [ "$interrupted" = 0 ] && [ -n "$started" ]; then
+    echo "  $started"
+    return 0
+  fi
+  tail -n 15 "$file" >&2
+  if [ -n "$started" ] || [ "$interrupted" = 1 ] || [ "$code" = 0 ] || [ "$code" -ge 130 ]; then
+    # It started, or it cannot be told whether it did: the record stays, so it is not launched again.
+    die "$label$SUF was interrupted or ended oddly and may have started. Do NOT launch it again. Run ./run.sh status and send $file to Matthew."
+  fi
+  # Modal refused or failed before anything was started: this launch may be tried again.
+  grep -vxF "$label$SUF" "$RESULTS/attempted.txt" >"$RESULTS/attempted.tmp" || true
+  mv "$RESULTS/attempted.tmp" "$RESULTS/attempted.txt"
+  die "$label$SUF did not start; nothing is running for it. The full output is in $file"
+}
+
+interrupted_launches() {  # labels written down before a launch that has no start on record
+  [ -f "$RESULTS/attempted.txt" ] || return 0
+  local label
+  while read -r label; do
+    [ -n "$label" ] || continue
+    recorded "$label" || echo "INTERRUPTED LAUNCH: $label may or may not have started. Do not launch it again; tell Matthew."
+  done <"$RESULTS/attempted.txt"
 }
 
 cmd_check() {
@@ -170,7 +207,7 @@ cmd_setup() {
   echo "clones: ready in $WORK"
 
   local marker tmp
-  if on_volume "$DATA_VOLUME" /data/accepted.json; then
+  if on_volume "$DATA_VOLUME" /data; then
     marker="$("$MODAL" volume get "$DATA_VOLUME" /q3-data-commit - 2>/dev/null </dev/null | grep -v 'Finished downloading' | tr -d '[:space:]' || true)"
     [ "$marker" = "$DATA_COMMIT" ] || die "the volume $DATA_VOLUME already holds plan data that this folder did not finish uploading, or from another commit. Delete it yourself (modal volume delete $DATA_VOLUME) and run setup again."
     echo "plan data: already on the volume $DATA_VOLUME, from ${DATA_COMMIT:0:7}"
@@ -208,6 +245,7 @@ need_sail() {
 
 cmd_pilot() {
   tools; clones_ready; need_sail
+  named $#
   [ $# -gt 0 ] || set -- kimi glm
   local name model
   for name in "$@"; do sail_model "$name" >/dev/null; done
@@ -215,7 +253,7 @@ cmd_pilot() {
   for name in "$@"; do
     model="$(sail_model "$name")"
     launched "pilot-$name$SUF" "/writers-s1-pilot$SUF/$name/run.log" \
-      && { echo "pilot-$name$SUF is already launched; skipping it"; continue; }
+      && { skip_note "pilot-$name$SUF"; continue; }
     launch "pilot-$name" "writers-s1-pilot$SUF/$name" run.log 25 1 \
       "--backend worker --plans dev-accepted --level L4 --budget 1 --runs 1 --seed 1 --menu reword --policy fixed --realizer sail:$model --judge judge-glm --harm-judge judge-glm --threads 64 --minutes 25 --max-dollars 5 --out /out/writers-s1-pilot$SUF/$name/{plans}-{level}-b{budget}.jsonl --report /out/writers-s1-pilot$SUF/$name/report.json"
   done
@@ -232,12 +270,13 @@ pilot_folder() {  # the newest fetched pilot folder of a writer
 
 cmd_writers() {
   tools; clones_ready; need_sail
+  named $#
   [ $# -gt 0 ] || set -- kimi glm
   local name model folder passed=""
   for name in "$@"; do
     sail_model "$name" >/dev/null
     if launched "writer-$name$SUF" "/writers-s1$SUF/$name/run.log"; then
-      echo "writer-$name$SUF is already launched; skipping it"
+      skip_note "writer-$name$SUF"
       continue
     fi
     folder="$(pilot_folder "$name")"
@@ -263,6 +302,7 @@ cmd_writers() {
 
 cmd_context() {
   tools; clones_ready
+  named $#
   [ $# -gt 0 ] || set -- L2 L3 L4 L2t L3t L4t
   local level
   for level in "$@"; do
@@ -271,7 +311,7 @@ cmd_context() {
   confirm "worker-only sessions for: $* (one GPU each, 30 minutes at most each)" "about \$2.50 per level"
   for level in "$@"; do
     launched "context-$level$SUF" "/context-s1$SUF/run-$level.log" \
-      && { echo "context-$level$SUF is already launched; skipping it"; continue; }
+      && { skip_note "context-$level$SUF"; continue; }
     launch "context-$level" "context-s1$SUF" "run-$level.log" 30 0 \
       "--backend worker --plans main --level $level --budget 0 --runs 3 --seed 1 --policy fixed --threads 64 --minutes 30 --skip-existing --out /out/context-s1$SUF/{plans}-{level}-b{budget}.jsonl --report /out/context-s1$SUF/report-$level.json"
   done
@@ -282,6 +322,7 @@ cmd_status() {
   tools
   echo "containers running now (empty when everything has ended):"
   "$MODAL" container list
+  interrupted_launches
   [ -f "$RESULTS/launches.tsv" ] || { echo "nothing launched from this folder yet"; return 0; }
   local when label log rest last
   while IFS=$'\t' read -r when label log rest; do
@@ -304,6 +345,7 @@ cmd_status() {
 cmd_fetch() {
   tools
   mkdir -p "$RESULTS"
+  interrupted_launches
   local base suffix folder got=0 name
   for base in writers-s1-pilot writers-s1 context-s1; do
     for suffix in "" -r2 -r3 -r4; do
