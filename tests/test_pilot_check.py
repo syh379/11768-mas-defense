@@ -50,20 +50,51 @@ def test_rows_win_over_the_log(tmp_path):
     assert pilot_check.check(tmp_path / "a")["source"] == "rows"
 
 
+CLOCK = "remote: failed with OutOfTime"
+
+
+def usage_line(spent, cap):
+    return json.dumps({"gpu_usage": {}, "sail_usage": {"realizer": {
+        "calls": 5, "estimated_dollars": spent, "max_dollars": cap}}})
+
+
 def test_a_pilot_cut_off_is_read_from_its_last_stop_line(tmp_path):
-    log(tmp_path / "a", ["remote: attempt 1, 25 minutes left", stop_line(20, 9, 9),
-                         "not json", '{"stopped_in": broken', stop_line(12, 0, 1),
-                         "remote: failed with OutOfTime"])
+    log(tmp_path / "a", ["remote: attempt 1, 25 minutes left", stop_line(20, 0, 9),
+                         "not json", '{"stopped_in": broken', stop_line(12, 5, 1),
+                         usage_line(0.4, 5.0), CLOCK])
     got = pilot_check.check(tmp_path / "a")
     assert (got["source"], got["requests"], got["failed"], got["verdict"]) == ("log", 12, 1, "pass")
-    log(tmp_path / "b", [stop_line(12, 1, 1)])
+    log(tmp_path / "b", [stop_line(12, 0, 2), CLOCK])
     assert pilot_check.check(tmp_path / "b")["verdict"] == "fail"
+
+
+def test_empty_replies_are_declines_not_failures(tmp_path):
+    # In saved rows an empty reply is realizer_declined; only unreadable ones fail.
+    log(tmp_path / "a", [stop_line(10, 9, 1), CLOCK])
+    got = pilot_check.check(tmp_path / "a")
+    assert (got["failed"], got["verdict"]) == (1, "pass")
+
+
+def test_a_log_that_did_not_end_on_the_clock_is_no_evidence(tmp_path):
+    clean = stop_line(12, 0, 0)
+    log(tmp_path / "refused-key", [clean, "remote: stopped: Sail refused the key"])
+    log(tmp_path / "crashed", [clean, "remote: failed with RuntimeError"])
+    log(tmp_path / "capped", [clean, usage_line(5.0, 5.0), CLOCK])
+    log(tmp_path / "unknown-end", [clean])
+    log(tmp_path / "both", [clean, CLOCK, "remote: stopped: something"])
+    for name in ("refused-key", "crashed", "capped", "unknown-end", "both"):
+        got = pilot_check.check(tmp_path / name)
+        assert (got["verdict"], got["requests"]) == ("no evidence", 0), name
+    log(tmp_path / "under-cap", [clean, usage_line(4.99, 5.0), CLOCK])
+    log(tmp_path / "no-cap", [clean, usage_line(9.0, None), CLOCK])
+    assert pilot_check.check(tmp_path / "under-cap")["verdict"] == "pass"
+    assert pilot_check.check(tmp_path / "no-cap")["verdict"] == "pass"
 
 
 def test_nothing_to_read_does_not_pass(tmp_path):
     (tmp_path / "empty").mkdir()
     log(tmp_path / "started", ["remote: attempt 1, 25 minutes left"])
-    log(tmp_path / "no-requests", [stop_line(0, 0, 0)])
+    log(tmp_path / "no-requests", [stop_line(0, 0, 0), CLOCK])
     for name in ("empty", "started", "no-requests", "missing"):
         assert pilot_check.check(tmp_path / name)["verdict"] == "no evidence"
 

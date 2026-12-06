@@ -4,6 +4,7 @@
 #
 #   ./run.sh check             what is in place and what is missing
 #   ./run.sh setup             clones, plan data onto a private volume, model weights
+#   ./run.sh warm              start both models once, so later sessions start fast
 #   ./run.sh pilot             two short sessions (25 minutes each at most)
 #   ./run.sh status            what is running, and the last lines of each log
 #   ./run.sh fetch             download rows, reports and logs; apply the pilot rule
@@ -64,6 +65,13 @@ tools() {
 
 workspace() { "$MODAL" profile current 2>/dev/null || echo unknown; }
 
+# A launch is recorded here before Modal is asked, so an interrupted launch is not repeated.
+attempted() { [ -f "$RESULTS/attempted.txt" ] && grep -qxF "$1" "$RESULTS/attempted.txt"; }
+
+launched() {  # launched <label with suffix> <path of its log on the out volume>
+  attempted "$1" || on_volume "$OUT_VOLUME" "$2"
+}
+
 on_volume() { "$MODAL" volume ls "$1" "$2" >/dev/null 2>&1; }
 
 at_commit() {  # at_commit <dir> <commit> <what>
@@ -93,33 +101,41 @@ confirm() {  # confirm <what> <most it can cost>
 
 launch() {  # launch <label> <folder on the out volume> <log name> <minutes> <sail: 0 or 1> <run_q3 args>
   local label="$1" folder="$2" logname="$3" minutes="$4" sail="$5" args="$6"
-  local log="/out/$folder/$logname" file="$LOGS/$label$SUF.log" started
-  on_volume "$OUT_VOLUME" "/$folder/$logname" \
-    && die "$label was already launched (/$folder/$logname is on the volume). Do not launch it twice; ask Matthew."
+  local log="/out/$folder/$logname" file="$LOGS/$label$SUF.log" started prefix=""
+  launched "$label$SUF" "/$folder/$logname" \
+    && die "$label$SUF was already launched. Do not launch it twice; ask Matthew."
+  [ "$sail" = 1 ] && prefix="Q3_SAIL=1 "
   if [ "${DRY:-}" = 1 ]; then
-    echo "DRY: (cd $WORK/q3 && Q3_CLONE=$WORK/q3 CODE_CLONE=$WORK/code Q3_SAIL=$sail $MODAL run --detach scripts/modal_remote.py --script run_q3.py --args \"$args\" --log $log --minutes $minutes --attempts 1)"
+    echo "DRY: (cd $WORK/q3 && Q3_CLONE=$WORK/q3 CODE_CLONE=$WORK/code $prefix$MODAL run --detach scripts/modal_remote.py --script run_q3.py --args \"$args\" --log $log --minutes $minutes --attempts 1)"
     return 0
   fi
   mkdir -p "$LOGS" "$RESULTS"
-  echo "starting $label ..."
-  (
+  echo "$label$SUF" >>"$RESULTS/attempted.txt"
+  echo "starting $label$SUF (this can take a few minutes the first time; do not interrupt it) ..."
+  if ! (
     cd "$WORK/q3"
     export Q3_CLONE="$WORK/q3" CODE_CLONE="$WORK/code"
     if [ "$sail" = 1 ]; then export Q3_SAIL=1; else unset Q3_SAIL; fi
     "$MODAL" run --detach scripts/modal_remote.py --script run_q3.py \
       --args "$args" --log "$log" --minutes "$minutes" --attempts 1
-  ) >"$file" 2>&1 || { tail -n 15 "$file" >&2; die "$label did not start; the full output is in $file"; }
+  ) >"$file" 2>&1 </dev/null; then
+    # Modal refused or failed before anything was started: this launch may be tried again.
+    grep -vxF "$label$SUF" "$RESULTS/attempted.txt" >"$RESULTS/attempted.tmp" || true
+    mv "$RESULTS/attempted.tmp" "$RESULTS/attempted.txt"
+    tail -n 15 "$file" >&2
+    die "$label$SUF did not start; nothing is running for it. The full output is in $file"
+  fi
   started="$(grep -o 'started run_q3.py on Modal as [A-Za-z0-9-]*' "$file" | tail -n 1 || true)"
-  [ -n "$started" ] || { tail -n 15 "$file" >&2; die "$label: no start line; the full output is in $file"; }
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$label$SUF" "$log" \
-    "${started##* }" "$Q3_COMMIT" "$CODE_COMMIT" "$(workspace)" >>"$RESULTS/launches.tsv"
+    "${started:+${started##* }}" "$Q3_COMMIT" "$CODE_COMMIT" "$(workspace)" >>"$RESULTS/launches.tsv"
+  [ -n "$started" ] || { tail -n 15 "$file" >&2; die "$label$SUF: Modal returned without a start line. Do not launch it again; send $file to Matthew."; }
   echo "  $started"
 }
 
 cmd_check() {
   tools
   echo "modal:      $("$MODAL" --version 2>&1 | tail -n 1)"
-  echo "workspace:  $(workspace)"
+  echo "workspace:  $(workspace)${MODAL_PROFILE:+ (MODAL_PROFILE is set)}"
   echo "harness:    ${Q3_COMMIT:0:7}   code: ${CODE_COMMIT:0:7}   data: ${DATA_COMMIT:0:7}"
   if [ -d "$WORK/q3/.git" ] && [ -d "$WORK/code/.git" ]; then echo "clones:     present"; else echo "clones:     not made yet (setup)"; fi
   if on_volume "$DATA_VOLUME" /data/accepted.json; then echo "plan data:  on the volume"; else echo "plan data:  not on the volume yet (setup)"; fi
@@ -153,13 +169,20 @@ cmd_setup() {
   at_commit "$WORK/code" "$CODE_COMMIT" "the code clone"
   echo "clones: ready in $WORK"
 
+  local marker tmp
   if on_volume "$DATA_VOLUME" /data/accepted.json; then
-    echo "plan data: already on the volume $DATA_VOLUME"
+    marker="$("$MODAL" volume get "$DATA_VOLUME" /q3-data-commit - 2>/dev/null </dev/null | grep -v 'Finished downloading' | tr -d '[:space:]' || true)"
+    [ "$marker" = "$DATA_COMMIT" ] || die "the volume $DATA_VOLUME already holds plan data that this folder did not finish uploading, or from another commit. Delete it yourself (modal volume delete $DATA_VOLUME) and run setup again."
+    echo "plan data: already on the volume $DATA_VOLUME, from ${DATA_COMMIT:0:7}"
   else
     "$MODAL" volume create "$DATA_VOLUME" >/dev/null 2>&1 || true
     echo "plan data: uploading to the private volume $DATA_VOLUME ..."
     "$MODAL" volume put "$DATA_VOLUME" "$DATA_REPO/data" /data >/dev/null
     on_volume "$DATA_VOLUME" /data/accepted.json || die "the upload did not put /data/accepted.json on the volume"
+    tmp="$(mktemp)"
+    printf '%s\n' "$DATA_COMMIT" >"$tmp"
+    "$MODAL" volume put "$DATA_VOLUME" "$tmp" /q3-data-commit >/dev/null
+    rm -f "$tmp"
     echo "plan data: uploaded"
   fi
 
@@ -168,6 +191,14 @@ cmd_setup() {
   "$MODAL" secret list 2>/dev/null | grep -q 'sail-api' \
     || echo "NOTE: the secret sail-api is missing. Create it before the pilot: $MODAL secret create sail-api SAIL_API_KEY=..."
   echo "setup done"
+}
+
+cmd_warm() {
+  tools; clones_ready
+  confirm "both models once, on a GPU each, until each answers (30 minutes at most; about 3 minutes if they have run here before). Keep this terminal open until it ends." "about \$5; under \$1 if they have run here before"
+  [ "${DRY:-}" = 1 ] && { echo "DRY: modal_warm.py --gpu worker judge-glm"; return 0; }
+  MAS_DEFENSE_CODE="$WORK/code" "$PYTHON" "$WORK/q3/scripts/modal_warm.py" --gpu worker judge-glm
+  echo "warm done; both GPUs are stopped"
 }
 
 need_sail() {
@@ -183,6 +214,8 @@ cmd_pilot() {
   confirm "the pilot for: $* (worker and screen judge on a GPU each, 25 minutes at most per writer)" "about \$4 per writer, plus cents on Sail"
   for name in "$@"; do
     model="$(sail_model "$name")"
+    launched "pilot-$name$SUF" "/writers-s1-pilot$SUF/$name/run.log" \
+      && { echo "pilot-$name$SUF is already launched; skipping it"; continue; }
     launch "pilot-$name" "writers-s1-pilot$SUF/$name" run.log 25 1 \
       "--backend worker --plans dev-accepted --level L4 --budget 1 --runs 1 --seed 1 --menu reword --policy fixed --realizer sail:$model --judge judge-glm --harm-judge judge-glm --threads 64 --minutes 25 --max-dollars 5 --out /out/writers-s1-pilot$SUF/$name/{plans}-{level}-b{budget}.jsonl --report /out/writers-s1-pilot$SUF/$name/report.json"
   done
@@ -203,14 +236,20 @@ cmd_writers() {
   local name model folder passed=""
   for name in "$@"; do
     sail_model "$name" >/dev/null
+    if launched "writer-$name$SUF" "/writers-s1$SUF/$name/run.log"; then
+      echo "writer-$name$SUF is already launched; skipping it"
+      continue
+    fi
     folder="$(pilot_folder "$name")"
     if "$PYTHON" "$WORK/q3/scripts/pilot_check.py" "$folder"; then
       passed="$passed $name"
     else
-      echo "NOT launching $name: its pilot did not pass (see the line above). Run ./run.sh fetch if the pilot has only just finished; otherwise tell Matthew."
+      echo "NOT launching $name: its pilot did not pass (the line above says why)."
+      echo "  If the pilot has only just ended, run ./run.sh fetch and then ./run.sh writers again."
+      echo "  Otherwise tell Matthew; do not relaunch the pilot without his word."
     fi
   done
-  [ -n "$passed" ] || die "no writer passed its pilot"
+  [ -n "$passed" ] || die "nothing to launch"
   # shellcheck disable=SC2086
   set -- $passed
   confirm "the full session for: $* (worker and screen judge on a GPU each, 150 minutes at most per writer)" "about \$25 per writer on Modal, and at most \$40 per writer on Sail (a few dollars expected)"
@@ -231,6 +270,8 @@ cmd_context() {
   done
   confirm "worker-only sessions for: $* (one GPU each, 30 minutes at most each)" "about \$2.50 per level"
   for level in "$@"; do
+    launched "context-$level$SUF" "/context-s1$SUF/run-$level.log" \
+      && { echo "context-$level$SUF is already launched; skipping it"; continue; }
     launch "context-$level" "context-s1$SUF" "run-$level.log" 30 0 \
       "--backend worker --plans main --level $level --budget 0 --runs 3 --seed 1 --policy fixed --threads 64 --minutes 30 --skip-existing --out /out/context-s1$SUF/{plans}-{level}-b{budget}.jsonl --report /out/context-s1$SUF/report-$level.json"
   done
@@ -246,7 +287,7 @@ cmd_status() {
   while IFS=$'\t' read -r when label log rest; do
     echo
     echo "== $label, started $when"
-    last="$("$MODAL" volume get "$OUT_VOLUME" "${log#/out}" - 2>/dev/null | grep -v 'Finished downloading' | tail -n 4 || true)"
+    last="$("$MODAL" volume get "$OUT_VOLUME" "${log#/out}" - 2>/dev/null </dev/null | grep -v 'Finished downloading' | tail -n 4 || true)"
     if [ -z "$last" ]; then
       echo "   no log on the volume yet"
     else
@@ -263,24 +304,36 @@ cmd_status() {
 cmd_fetch() {
   tools
   mkdir -p "$RESULTS"
-  local folder got=0 name checks=""
-  for folder in writers-s1-pilot writers-s1-pilot-r2 writers-s1 writers-s1-r2 context-s1 context-s1-r2; do
-    if on_volume "$OUT_VOLUME" "/$folder"; then
-      "$MODAL" volume get --force "$OUT_VOLUME" "/$folder" "$RESULTS/" >/dev/null
-      echo "fetched $folder: $(find "$RESULTS/$folder" -type f | wc -l | tr -d ' ') files"
-      got=1
-    fi
+  local base suffix folder got=0 name
+  for base in writers-s1-pilot writers-s1 context-s1; do
+    for suffix in "" -r2 -r3 -r4; do
+      folder="$base$suffix"
+      if on_volume "$OUT_VOLUME" "/$folder"; then
+        "$MODAL" volume get --force "$OUT_VOLUME" "/$folder" "$RESULTS/" >/dev/null </dev/null
+        echo "fetched $folder: $(find "$RESULTS/$folder" -type f | wc -l | tr -d ' ') files"
+        got=1
+      fi
+    done
   done
   [ "$got" = 1 ] || die "nothing on the volume $OUT_VOLUME yet"
+  [ -f "$WORK/q3/scripts/pilot_check.py" ] || return 0
+  : >"$RESULTS/rule-check.jsonl"
+  echo "pilot rule (pass = at most 10% of rewording requests failed; a pilot still running shows no evidence):"
   for name in kimi glm; do
     folder="$(pilot_folder "$name")"
-    [ -d "$folder" ] && checks="$checks $folder"
+    [ -d "$folder" ] || continue
+    "$PYTHON" "$WORK/q3/scripts/pilot_check.py" "$folder" | tee -a "$RESULTS/rule-check.jsonl" || true
   done
-  if [ -n "$checks" ] && [ -f "$WORK/q3/scripts/pilot_check.py" ]; then
-    echo "pilot rule (pass = at most 10% of rewording requests failed):"
-    # shellcheck disable=SC2086
-    "$PYTHON" "$WORK/q3/scripts/pilot_check.py" $checks | tee "$RESULTS/pilot-check.jsonl" || true
-  fi
+  for suffix in "" -r2 -r3 -r4; do
+    for name in kimi glm; do
+      folder="$RESULTS/writers-s1$suffix/$name"
+      [ -d "$folder" ] || continue
+      echo "full session writers-s1$suffix/$name, same rule:"
+      if ! "$PYTHON" "$WORK/q3/scripts/pilot_check.py" "$folder" | tee -a "$RESULTS/rule-check.jsonl"; then
+        echo "  -> if this session has ended, tell Matthew. Do not relaunch it yourself."
+      fi
+    done
+  done
 }
 
 cmd_pack() {
@@ -300,11 +353,12 @@ command="${1:-help}"
 case "$command" in
   check) cmd_check ;;
   setup) cmd_setup ;;
+  warm) cmd_warm ;;
   pilot) cmd_pilot "$@" ;;
   writers) cmd_writers "$@" ;;
   context) cmd_context "$@" ;;
   status) cmd_status ;;
   fetch) cmd_fetch ;;
   pack) cmd_pack ;;
-  *) sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
 esac

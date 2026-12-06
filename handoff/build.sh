@@ -26,8 +26,10 @@ Q3_COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
 [ "$(git -C "$CODE_REPO" rev-parse q3-frozen 2>/dev/null)" = "$CODE_COMMIT" ] \
   || die "the code repo needs a branch q3-frozen at ${CODE_COMMIT:0:7}"
 
+if [ -d "$OUT" ] && [ -n "$(ls -A "$OUT")" ]; then
+  die "$OUT is not empty; build into a new folder so nothing from an earlier use ships with it"
+fi
 mkdir -p "$OUT"
-rm -f "$OUT/q3-harness.bundle" "$OUT/code.bundle"
 git -C "$ROOT" bundle create -q "$OUT/q3-harness.bundle" harm-judge
 git -C "$CODE_REPO" bundle create -q "$OUT/code.bundle" q3-frozen
 git -C "$ROOT" show "HEAD:handoff/README.md" >"$OUT/README.md"

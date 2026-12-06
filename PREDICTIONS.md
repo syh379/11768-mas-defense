@@ -2327,3 +2327,65 @@ Pro wrote for 86% of harmful requests in the probe, against the roughly half
 that gpt-oss-120b and Qwen3.6-27B wrote for, so more rewordings go on to the
 screen and the worker, and Sail calls run 8 at a time. The 150-minute cap is
 not lowered: a cell that is cut off saves no rows.
+
+## The paused runs go to a teammate's workspace as a folder of scripts (2026-12-06, written 09:57 EST; no row read)
+
+Matthew chose on 2026-12-06 to have a teammate run the paused cells on the
+teammate's own Modal workspace. `handoff/build.sh` makes the folder they
+get: `handoff/run.sh`, a runbook, and the harness and the code repo as git
+bundles at fixed commits. No plan data is in it; the teammate uploads the
+plans from their own checkout of the data repo, which `run.sh` requires to
+be at the commit Matthew's is at.
+
+What is the same as written above: every argument of every launch (checked
+by printing the commands with `DRY=1` beside the earlier launch scripts),
+the order (Sail pilot, Sail writer cells, then the context cells if there is
+budget), the time caps, the pilot rule, and one launch per folder.
+
+What is new, and decided here with no row in existence:
+
+- **One harness commit for every cell**, the one the folder is built from,
+  where the earlier launches used `8165457` for the ladder and `8b363da`
+  for the twin view. Between `8165457` and that commit `scripts/run_q3.py`
+  changed in two places only: usage is printed also when a run is cut off,
+  and twin-view levels are refused at a budget above 0.
+  `adaptive_planner/`, `configs/` and `scripts/modal_remote.py` did not
+  change. Each row carries its commit.
+- **The pilot's unstated settings:** seed 1 and a Sail cap of $5 per writer.
+- **The pilot rule is applied by a script**, `scripts/pilot_check.py`, so the
+  teammate decides nothing. From saved rows it counts rewording requests
+  whose status is `realizer_failed`. A pilot cut off by its 25 minutes saves
+  no rows (as Olmo's did); then it reads the count line the run writes when
+  it stops, taking unreadable replies over rewording requests. Two limits of
+  that stand-in: it misses a rewording identical to the step it replaces,
+  which the rows also count as failed, and its request count includes
+  requests still unanswered at the cut-off. The count line is used only when
+  the log shows the session ended on the clock. A session that Sail stopped
+  by refusing the key, that reached its Sail cap, or that ended any other
+  way gives "no evidence" however clean its counts look, as does a pilot that
+  left neither rows nor that line. A writer with "no evidence" or "fail" is
+  not launched without Matthew's word. The same script is run on each full
+  cell when it is fetched, for the rule that a failed cell is reported as
+  not run.
+- **A warm-up before the pilot.** A run gives its models 12 minutes to come
+  up, and the first start of a model in a workspace compiles GPU code for 7
+  to 20 minutes. So the folder first starts the worker and the screen judge
+  once from the laptop (`scripts/modal_warm.py --gpu`, 28 minutes allowed,
+  30 at most), waits until each has answered the harness's fixed start-up
+  message, and stops them. It loads no plan and is not a run. This path was
+  not tried on a GPU before the folder was sent: it uses the harness's own
+  `open_backends` and `warm_up`, and its wiring is tested with stand-ins.
+- **No launch twice.** A launch is written down before Modal is asked and is
+  refused if it is written down or if its log is on the volume. A launch
+  Modal refuses is struck out and may be tried again. `tests/test_handoff_run.py`
+  runs the script against a stand-in for Modal and holds the three launch
+  commands to the text above.
+- **The teammate reads no result.** They send back the rows, reports and
+  logs in one archive, with a file of launch times, app ids, commits and the
+  workspace name. The analysis commands above are run by Matthew on that
+  archive.
+
+A note on Matthew's own workspace: at 09:38 EST the setup step of the folder
+was tried there and its weights check, a CPU-only function that ran for
+seconds, was accepted. The 01:38 refusal therefore no longer holds for at
+least that kind of job. No GPU session was started.

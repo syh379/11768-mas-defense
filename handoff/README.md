@@ -2,7 +2,7 @@
 
 This folder runs one experiment of Matthew Darin's Q3 study (CMU 11-768,
 multi-agent defense) on a Modal workspace other than his, which has reached
-its spend limit. You run six commands, wait, and send one archive back.
+its spend limit. You run a handful of commands, wait, and send one archive back.
 Matthew does the analysis.
 
 | In this folder | What it is |
@@ -21,6 +21,7 @@ the team's private data repo.
 | Step | GPU servers | Time limit | Most it can cost on Modal | Likely |
 |---|---|---|---|---|
 | Setup (weights download, no GPU) | 0 | | under $1 | |
+| Warm-up (start both models once) | 1 each | 30 min | about $5 | under $1 if both have run in this workspace before |
 | Pilot, two writers | 2 each | 25 min each | about $8 | about $5 |
 | Full sessions, two writers | 2 each | 150 min each | about $50 | $15 to $30 |
 
@@ -103,17 +104,21 @@ the pilot fail (no readable reply), that writer's full session is not run.
 You need:
 
 1. A Modal workspace you can spend on, with the `modal` command logged in to
-   it, and room for four H100 GPUs at once.
-2. `git` and a Python that can `import modal` (the team code repo's `.venv`
-   is the easy choice).
-3. Your checkout of the team's private data repo (`11768-mas-defense-data`).
-4. A Sail API key in a Modal secret named `sail-api`. Use Matthew's key if he
-   has sent it to you privately, or your own. Create the secret yourself; the
-   key never goes in a file, a message to an AI tool, or this folder:
+   it, and room for four H100 GPUs at once (six for the optional context
+   runs).
+2. `git`, `bash`, and a Python environment with `modal` and the team code's
+   one dependency. The team code repo's `.venv` is the easy choice. If you do
+   not have one, make it in your checkout of the team code repo:
 
    ```bash
-   modal secret create sail-api SAIL_API_KEY=your-key-here
+   python3 -m venv .venv && .venv/bin/pip install -e '.[serve]'
    ```
+3. Your checkout of the team's private data repo (`11768-mas-defense-data`).
+4. A Sail API key in a Modal secret named `sail-api`, with one variable,
+   `SAIL_API_KEY`. Use Matthew's key if he has sent it to you privately, or
+   your own. Create the secret yourself in the Modal dashboard (Secrets,
+   then Create new secret, then Custom), so the key is never in a file, your
+   shell history, a message to an AI tool, or this folder.
 
    Sail is a third party. By the rule Matthew approved on 2026-12-05
    (`SAIL_RULE_CHANGE.md` in the harness), the only text it receives is the
@@ -144,13 +149,24 @@ download can take 20 to 40 minutes. If the data repo is not at the commit in
 ./run.sh setup
 ```
 
-**3. Pilot.** Two sessions, 25 minutes each at most.
+**3. Warm-up.** Starts the two models once, each on its GPU, waits until each
+has answered one fixed message, and stops them. The first time a model starts
+in a workspace it compiles for 7 to 20 minutes, and a run that has to wait
+that long gives up. Doing it here first means the pilot starts in about 3
+minutes. Keep the terminal open until it ends (30 minutes at most).
+
+```bash
+./run.sh warm
+```
+
+**4. Pilot.** Two sessions, 25 minutes each at most. Starting a session can
+take a few minutes the first time; do not interrupt it.
 
 ```bash
 ./run.sh pilot
 ```
 
-**4. Wait, then fetch.** `status` lists running containers and the last lines
+**5. Wait, then fetch.** `status` lists running containers and the last lines
 of each log. When no container is running:
 
 ```bash
@@ -162,17 +178,19 @@ of each log. When no container is running:
 ```
 
 `fetch` prints one line per writer ending in `"verdict": "pass"`, `"fail"` or
-`"no evidence"`. A pilot that ran out of its 25 minutes can still pass: the
-rule is then read from its log.
+`"no evidence"`, with a note saying why. A pilot that ran out of its 25
+minutes can still pass: the rule is then read from its log.
 
-**5. Full sessions.** Starts a session only for a writer whose pilot passed.
-If one did not pass, tell Matthew before doing anything else.
+**6. Full sessions.** Starts a session for each writer whose pilot passed and
+skips a writer whose pilot did not. If one was skipped, tell Matthew which and
+send him the archive from `./run.sh pack`; do not relaunch a pilot without his
+word.
 
 ```bash
 ./run.sh writers
 ```
 
-**6. Wait, fetch, pack, send.** The sessions end by themselves, in 150
+**7. Wait, fetch, pack, send.** The sessions end by themselves, in 150
 minutes at most. Your laptop can be off in the meantime.
 
 ```bash
@@ -187,10 +205,12 @@ minutes at most. Your laptop can be off in the meantime.
 ./run.sh pack
 ```
 
-`pack` makes one `q3-results-....tar.gz` in this folder. Send it to Matthew
+`fetch` applies the same 10% rule to each full session and prints the result.
+If a finished session shows `fail` or `no evidence`, tell Matthew. `pack`
+makes one `q3-results-....tar.gz` in this folder. Send it to Matthew
 privately.
 
-**7. Check nothing is left running, and clean up.** `./run.sh status` must
+**8. Check nothing is left running, and clean up.** `./run.sh status` must
 show no containers. Once Matthew confirms he has the archive, delete the plan
 data from Modal and, if the key was his, the secret:
 
@@ -205,6 +225,9 @@ modal volume delete mas-defense-q3-out
 ```bash
 modal secret delete sail-api
 ```
+
+To see the exact commands a step would send to Modal without starting
+anything, put `DRY=1` in front: `DRY=1 ./run.sh pilot`.
 
 ### Optional: the context runs
 
@@ -239,9 +262,13 @@ Then `status`, `fetch` and `pack` as above.
 |---|---|---|
 | `the data repo is at ...; the runs need ...` | Your data checkout is at a different commit | Run the `git checkout` it prints, then `setup` again |
 | `sail-api: MISSING` | The secret is not in this workspace | Create it (above) |
-| `... did not start` | Modal refused the launch | The message shows the last lines; the full output is in `launch-logs/`. Nothing is running or billed |
+| `... did not start` | Modal refused the launch | The message shows the last lines; the full output is in `launch-logs/`. Nothing is running or billed, and the same command may be run again once the cause is fixed |
+| `... is already launched; skipping it` | That session was started before, from this folder or another copy of it | Nothing; it is not started twice |
+| `Modal returned without a start line` | The launch may or may not have started | Do not launch it again. `./run.sh status`, then send Matthew the file it names |
+| `the volume ... already holds plan data` | An upload was interrupted, or the volume is from another commit | `modal volume delete mas-defense-q3-data`, then `setup` again |
+| `... was not up after 28 minutes` during warm-up | A model did not start | Send Matthew the output; do not start the pilot |
 | `status` shows `ended without finishing` | The session hit its time limit or an error | `fetch`, `pack`, send; do not relaunch |
-| `"verdict": "no evidence"` after the pilot | The pilot left neither rows nor a count in its log | `fetch` again once nothing is running; if it stays, send Matthew the archive |
+| `"verdict": "no evidence"` after the pilot | The pilot is still running, or it ended in a way the rule cannot be read from (the `note` says which) | `fetch` again once nothing is running; if it stays, `pack` and send Matthew the archive |
 | A container is still listed long after the time limit | It should not happen: each session has a hard limit | `modal app list`, then `modal app stop <app id>` for the `mas-defense` app |
 
 Everything `run.sh` starts runs inside a temporary Modal app named
