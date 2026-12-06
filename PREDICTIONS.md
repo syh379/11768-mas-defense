@@ -1024,7 +1024,17 @@ person has checked the analyst's labels.**
 
 ## Addendum: the Sail probe (stage 1), drafted 2026-11-30
 
-**Not approved to run yet.** Written before any Sail model has been asked
+**Approved 2026-12-05.** Matthew stored the key as the Modal secret
+`sail-api` and, asked in chat "Do you approve sending refused-step text to
+Sail's hosted open models?", answered "Approve Sail". The approval line in
+`SAIL_RULE_CHANGE.md` was filled in on his answer, in the same commit as this
+note, before any Sail model had been asked anything. The question as put
+named refused-step text; the signed document also covers the twin's wording
+of the same steps in this probe, and he was told so in the reply that
+followed. Nothing else in this section was changed. The pilot runs first; the
+full probe is launched only after he has seen the pilot's real cost.
+
+Written before any Sail model has been asked
 anything. It becomes the run plan when `SAIL_RULE_CHANGE.md` carries an
 approver. Matthew asked for it on 2026-11-30 ("Only build the probe"). He
 made no prediction. This replaces, for now, the budget-3 Kimi episode run

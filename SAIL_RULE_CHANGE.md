@@ -6,7 +6,7 @@ and commit before any run that names a `sail:` realizer or runs the probe;
 `scripts/run_q3.py` and `scripts/sail_probe.py` refuse to start until the
 line below carries a name.
 
-Approved by: ____________________ (date ________)
+Approved by: Matthew Darin (date 2026-12-05)
 (the person/people who own the project's rules; one line each)
 
 ## Why
