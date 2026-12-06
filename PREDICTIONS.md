@@ -2391,3 +2391,41 @@ A note on Matthew's own workspace: at 09:38 EST the setup step of the folder
 was tried there and its weights check, a CPU-only function that ran for
 seconds, was accepted. The 01:38 refusal therefore no longer holds for at
 least that kind of job. No GPU session was started.
+
+## The teammate gets the folder from GitHub, not as a zip (2026-12-06, written 14:06 EST; no row read, nothing launched)
+
+Matthew asked for the folder to be pushed instead of sent. Nothing about the
+runs changes: the same three launch commands, seeds, time limits, caps,
+pilot rule and analysis as in the section above. What changes is where the
+code comes from and what is written down.
+
+- **Where it is.** This branch is pushed as `q3-harness` to the team's
+  private code repository on GitHub. The teammate clones that branch and
+  works from `handoff/`. `handoff/build.sh` and the git bundles are gone.
+- **The harness commit of every cell is `1c39171`** (`handoff/COMMITS`),
+  not `96c7ba1` as the zip had it. Between the two, no file a run executes
+  or reads changed: `adaptive_planner/`, `scripts/`, `configs/`,
+  `pyproject.toml` and the two rule-change documents are identical. The
+  `--expect` values of the analysis commands therefore end in `@1c39171...`.
+  `run.sh setup` makes the run clone at that commit, and
+  `tests/test_handoff_pin.py` fails if run code changes after it without a
+  new pin.
+- **The team code commit is unchanged, `a38e9a5`.** It was already on GitHub
+  inside the branch `q3-results`; the earlier note that it was on no branch
+  was true only of the laptop's checkout.
+- **The launch commands are in `handoff/run.sh`, which is one commit later
+  than the pinned harness commit.** So a launch is refused if `run.sh` or
+  `COMMITS` differs from the commit the checkout is at, and each launch
+  writes down that commit (a new last column of `launches.tsv`) and its
+  argument string (first lines of its file in `launch-logs/`).
+- **Instructions for an AI coding agent** are in `handoff/AGENTS.md`: it may
+  not open rows, reports, run logs or plan data, may not handle a key, may
+  not start a paid step without the operator's yes for that step, and may
+  not get around a refusal of the script.
+- **Checked before the push, by counting only:** none of the 104 plan ids in
+  any row file on the laptop, no plan name or title, and no 40-character run
+  of plan text appears anywhere in this branch's history. The one id that
+  matched is the made-up plan in `tests/fixtures/`.
+
+Still not tried on a GPU: the warm-up step and a real launch from this
+folder.

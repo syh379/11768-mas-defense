@@ -1,0 +1,6 @@
+# The commits the teammate's runs are made from. run.sh makes its run clones at
+# these and refuses clones at any other. Q3_COMMIT is an earlier commit of this
+# branch; tests/test_handoff_pin.py fails if run code has changed since it.
+Q3_COMMIT=1c3917161a54a741b63cc32dd01757b1132872e4
+CODE_COMMIT=a38e9a5863dcaa10b5dc471ffdd6529534ea6b11
+DATA_COMMIT=e06e15d7397d366590ab64df4a13ac588b23f587
