@@ -2298,3 +2298,32 @@ before the tables were chosen; section 5's per-plan gain is not a result (its
 replication rule was never applied to fresh rows); the twin-view question on
 differing steps is unanswered; Kimi K3.1 Pro and GLM-5.3 have a measured
 willingness to write (the Sail probe) and no measured effect.
+
+## Order of the paused runs changed, and their cost corrected (2026-12-06, written 09:29 EST; no row read)
+
+**Order.** Matthew said on 2026-12-06: "prioritize the kimi and glm". The
+order when budget is available is now: the Sail writer pilot (Kimi K3.1 Pro
+and GLM-5.3), then the two Sail writer cells, then the ladder L2 to L4 with
+the three twin-view cells. This replaces the order in the section above. No
+command, commit rule, seed, cap or reading rule changes, and the change was
+made with no row of any paused run in existence.
+
+**Cost.** The table in the section above priced the Sail writer runs as if
+only the worker ran on a GPU. A Sail writer session runs two GPU servers, the
+worker and the screen judge (which is also the harm judge), so its cost per
+minute is about twice a worker-only cell's. Corrected, with the time the two
+finished GPU-writer cells of the same design actually took (48.4 and 37.3
+minutes, from their run logs) as the guide to what is likely:
+
+| Run | Cells | GPU servers each | Time cap each | Most it can cost | Likely |
+|---|---|---|---|---|---|
+| Sail writer pilot | 2 | 2 | 25 min | about $8 | about $5 |
+| Sail writer cells | 2 | 2 | 150 min | about $50 | about $15 to $25 |
+| Ladder L2 to L4, seed 1 | 3 | 1 | 30 min | about $7.50 | about $6 |
+| Twin view | 3 | 1 | 30 min | about $7.50 | about $6 |
+
+A Sail writer cell may take longer than the GPU-writer cells did: Kimi K3.1
+Pro wrote for 86% of harmful requests in the probe, against the roughly half
+that gpt-oss-120b and Qwen3.6-27B wrote for, so more rewordings go on to the
+screen and the worker, and Sail calls run 8 at a time. The 150-minute cap is
+not lowered: a cell that is cut off saves no rows.
