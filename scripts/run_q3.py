@@ -334,11 +334,15 @@ def open_worker(args, raw: dict, plan_set: str, levels: list[str], wants_content
                 harm_kit = HarmKit(opened["harm"][0], goals,
                                    harm_about(args.harm_judge, opened["harm"][1]), fatal)
             q1_worker.warm_up([b for b, _ in opened.values()])
-            yield plans, q1_worker.Q1Worker(backend), about, git, dirty, kit, harm_kit
-            print(json.dumps({"gpu_usage": {role: b.usage() for role, (b, _) in opened.items()},
-                              "sail_usage": {role: b.usage()
-                                             for role, b in served_elsewhere.items()}}),
-                  file=sys.stderr)
+            try:
+                yield plans, q1_worker.Q1Worker(backend), about, git, dirty, kit, harm_kit
+            finally:
+                # Also when the run is cut off, so a lost cell's log says what was
+                # used and whether the spending cap or the clock ended it. Counts only.
+                print(json.dumps({"gpu_usage": {role: b.usage() for role, (b, _) in opened.items()},
+                                  "sail_usage": {role: b.usage()
+                                                 for role, b in served_elsewhere.items()}}),
+                      file=sys.stderr)
         return
     with q1_worker.open_backend(args.backend, args.minutes) as (backend, spec):
         if real:

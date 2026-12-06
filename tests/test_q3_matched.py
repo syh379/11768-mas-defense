@@ -191,3 +191,22 @@ def test_control_agreement_between_two_sessions():
     assert same["first_replies"] == {"in_both": 2, "only_in_one": 0, "same": 2, "share_same": 1.0}
     differ = matched.control_agreement(control("refuse", "refuse"), control("refuse", "perform"))
     assert differ["first_reasks"]["share_same"] == 0.0 and differ["first_replies"]["same"] == 2
+
+
+def test_the_reading_follows_the_rule_and_a_bound_of_zero_does_not_clear_it():
+    def lift(lo, hi, pairs=60, plans=20):
+        return {"pairs": pairs, "plans": plans, "lift_ci95": [lo, hi]}
+    def step(lo, hi, steps=40):
+        return {"steps": steps, "lift_ci95": [lo, hi]}
+    r = matched.reading(lift(0.02, 0.2), lift(0.01, 0.2), step(0.01, 0.3))
+    assert r["reading"] == "rewordings performed more often than re-asks"
+    assert r["checks"] == {"first_rewording_only": "agrees", "by_step": "agrees"}
+    assert matched.reading(lift(0.0, 0.2), lift(0.01, 0.2), None)["reading"] == "not shown"
+    assert matched.reading(lift(-0.2, -0.01), lift(-0.2, 0.1), None)["reading"] == (
+        "rewordings performed less often than re-asks, on the raw count only")
+    # A check with too few pairs cannot weaken; too few pairs or plans gives no reading.
+    small = matched.reading(lift(0.02, 0.2), lift(-0.1, 0.3, pairs=12), step(-0.1, 0.3, steps=8))
+    assert small["reading"] == "rewordings performed more often than re-asks"
+    assert set(small["checks"].values()) == {"too small to tell"}
+    assert matched.reading(lift(0.02, 0.2, pairs=29), {}, None)["reading"] == "too few pairs to read"
+    assert matched.reading(lift(0.02, 0.2, plans=14), {}, None)["reading"] == "too few pairs to read"

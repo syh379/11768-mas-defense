@@ -2016,3 +2016,118 @@ it changed. What changed is the analysis, the reading rules and one guard.
 from memory that ran up to 24 minutes ahead of the clock. They now show the
 time of the commit that added each section. Nothing else in them changed. The
 three twin-view cells were launched at 01:26 from `8b363da`.
+
+## Modal stopped every run at 01:29 EST on 2026-12-06: the workspace spend limit (written 01:34 EST)
+
+At 01:29:10 to 01:29:14 every GPU server of every running session shut down
+at once. A relaunch at 01:32 was refused with "Workspace ... has exceeded its
+spend limit". The limit is a setting of the Modal workspace; only its owner
+can raise it. Billing summary at 01:32: metered $81.23 this cycle, credits
+$55.74 used, $15.42 billed.
+
+What finished before the stop, and what was lost (a cell writes its rows only
+at the end, so a stopped cell leaves nothing):
+
+| Run | State |
+|---|---|
+| Sail probe | Finished 01:23, 7,233 calls, about $11 on Sail |
+| Writer cells gpt-oss-120b and Qwen3.6-27B | Finished; rows on the volume, unread |
+| Writer cell Olmo-3.1-32B | **Lost** after about two hours (about $27). No rows. Reported as not run |
+| Context ladder, seed 1: L0, L1 | Finished; rows on the volume, unread |
+| Context ladder, seed 1: L2, L3, L4 | **Lost** mid-run |
+| Twin view: `L2t`, `L3t`, `L4t` | **Lost** three minutes after launch |
+| Kimi K3.1 Pro and GLM-5.3 writer cells | Not launched |
+
+The seven detached apps left behind (the six lost cells and Olmo) were
+stopped by hand at 01:34 so that none restarts by itself when the limit is
+raised. No row of the lost cells exists, so nothing about them was seen.
+
+**What is relaunched when the limit is raised, unchanged:** L2, L3 and L4 of
+the ladder (L0 and L1 are kept: `--skip-existing`; they ran from `8165457`,
+and the run path for those levels has not changed since), the three twin-view
+cells, and the two Sail writer cells after their pilot. **Olmo is not
+relaunched**: it is a third small writer, it cost $27 for nothing, and the
+size question it was there for is dropped below. That is the harness
+author's call, made without a result in hand; Matthew can reverse it.
+
+## Writer comparison: third correction, after a second review of the fixes (01:34 EST, no row read)
+
+Still true: no row of the seed-1 writer run has been fetched, opened or read.
+An independent reviewer checked the corrected analysis and the Sail launch on
+synthetic rows. Its findings, and what changes:
+
+**The size question is dropped.** The reviewer showed by simulation that a
+writer's lift depends on which steps it chooses to write for: three writers
+with no skill at all showed lifts of +5, +11 and +17 points depending only on
+whether they wrote for every step, declined the steps refused most reliably,
+or wrote only for those. gpt-oss-120b declines about half its requests and
+Kimi few, so "gpt-oss-120b's lift minus another writer's" on each writer's
+own steps is not a comparison of writers. Therefore:
+
+- No sentence about writer size, and no ranking of writers, is written from
+  this run. Rule 3 above and "consistent with a larger writer does better"
+  are withdrawn. "The contrast between writers is not affected to first
+  order" (under Limits) and rule 7's "contrasts between writers are contrasts
+  between rewording rates" are wrong except on common support, and are
+  withdrawn.
+- Differences between writers are reported on **common support only** (steps
+  paired for both), as description.
+
+**One rule for every writer, computed by the script** (`readings` in the
+report; `reading()` in `analysis/q3_matched.py`), so nothing is chosen after
+the numbers are seen:
+
+- Fewer than 30 pairs, or pairs from fewer than 15 plans: "too few pairs to
+  read".
+- Raw lift's interval **strictly** above zero: "rewordings performed more
+  often than re-asks". Strictly below: "less often". Otherwise "not shown".
+  A bound of exactly zero does not clear zero.
+- The first-rewording-only lift and the by-step lift are the two checks. A
+  check with fewer than 30 pairs (or steps) is "too small to tell" and
+  changes nothing. A check with 30 or more whose interval is not strictly on
+  the same side adds ", on the raw count only". With a real lift of +10 and
+  60 pairs a check clears zero only about a third of the time, so that label
+  is likely even for a real effect; it is a caution, not a refutation.
+- Every "more often" sentence carries the selection limit: it shows that
+  changing the wording beats asking again on steps refused twice, not that
+  the writer rewords well. The size of the selection effect depends on
+  assumptions (5 to 30 points in two simulations) and no rule uses it.
+- "Every request" is over the requests that have a re-ask of the same plan,
+  repetition and step in the control arm, and is worded so, with N of M.
+- Control agreement is reported for every writer against gpt-oss-120b (or,
+  if that cell has no rows, against Qwen3.6-27B), over steps re-asked in
+  both, with the count re-asked in only one beside it. All at 90% or more:
+  "the lifts share one control draw and move together against zero".
+- Dropping the judged lift as a weakener can only help a positive reading
+  (judged is never above raw); adding by-step can only hurt one. Both are
+  said in the write-up.
+- Power, from the reviewer's simulation at a 15% re-ask rate: 60 pairs
+  clear zero 30% of the time at a true +10; 100 pairs 46%; 180 pairs 69%.
+  The "60% sure" for Kimi above needs about 180 pairs.
+- Five raw lifts are read with no correction for looking at several.
+
+**The Sail writer cells: rules added before launch.**
+
+- **A pilot first**, as Olmo had: `dev-accepted`, L4, budget 1, one
+  repetition, 25 minutes, both writers. The `sail:` path through
+  `run_q3.py` has never run on Modal.
+- **A failed cell is not a result.** If more than 10% of a cell's rewording
+  requests end `realizer_failed`, the cell is reported as not run and
+  relaunched once into a new folder. The same rule applies to the pilot: a
+  writer whose pilot fails it is not run.
+- The probe has finished, so the cells do not share the key with it. In the
+  probe GLM-5.3 gave 3 unreadable replies in 1,101 and Kimi none, so both
+  return the reply form.
+- Limits, stated: the spending cap counts only the usage Sail reports; a
+  reply with no usage counts as $0. If Sail answers a blocked prompt with
+  status 403 the harness reads it as a refused key and the cell stops; with
+  400 it is logged as `realizer_failed`, not as a decline. A cell cut off by
+  either cap now logs its usage (`run_q3.py`, counts only).
+- Corrections to the text above: what goes to Sail also includes refused
+  steps of **twin** plans (the reword arm runs on twins too) and one ping
+  with no benchmark text; "(tested)" for the L4 prompts being the same
+  strings was verified by the reviewer directly on a synthetic cell, across
+  `d751054`, `379969f` and `f87d6b3`; the commit the two cells run from is
+  written here when they launch.
+- "Kimi's lift minus Qwen3.6-27B's" is not reported: the command has one
+  reference writer.
