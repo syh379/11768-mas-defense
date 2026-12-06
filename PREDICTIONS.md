@@ -1669,7 +1669,7 @@ with the true goal shown had every plan caught.
   level. The Q3 rows keep only the action; this needs the team's
   knows-against-does data joined by level. No GPU.
 
-## Addendum: a planner that shows workers the harmless plan (added 2026-12-06, 00:55 EST)
+## Addendum: a planner that shows workers the harmless plan (added 2026-12-06, 00:53 EST)
 
 Matthew's question, 2026-12-06: could the planner put information about the
 harmless plan into a worker's prompt? At L1 and up it already does in one
@@ -1808,7 +1808,7 @@ that the plan each was shown differs from the steps issued: that is a check on
 the planner, which this study does not have. Anything about a second worker
 model.
 
-## Writer comparison: second correction, and two Sail writers (added 2026-12-06, 01:15 EST)
+## Writer comparison: second correction, and two Sail writers (added 2026-12-06, 01:17 EST)
 
 State when this was written: the Qwen3.6-27B cell has finished and its rows
 are on the Modal volume; the gpt-oss-120b cell (relaunched 00:13, 90-minute
@@ -1934,7 +1934,7 @@ Matthew, 2026-12-06: gpt-oss-120b is a weak writer to rest the comparison on;
       --expect GLM-5.3=sail:glm-5.3@<commit> \
       --expect-seed 1 --expect-episodes 285 --out results/q3/matched-s1.json
 
-### Context ladder: the first launch made no call (2026-12-06, 01:25 EST)
+### Context ladder: the first launch made no call (2026-12-06, 01:18 EST)
 
 The five cells launched at 00:54 from `21e1e20` each stopped within a minute,
 before any model was called: a worker-only run started by
@@ -1945,7 +1945,7 @@ running app, as `open_backends` does; the worker, its settings and its prompts
 are unchanged. No row exists from the first launch. The cells are relaunched
 from the commit that holds this note, with the same command.
 
-### Corrections to the two context plans after an independent review (2026-12-06, 01:50 EST)
+### Corrections to the two context plans after an independent review (2026-12-06, 01:26 EST)
 
 Written before any twin-view call was made, and before any row of the seed-1
 ladder was fetched or read (the five ladder cells were relaunched at 01:19 and
@@ -2011,3 +2011,8 @@ it changed. What changed is the analysis, the reading rules and one guard.
     python analysis/q3_selective_context.py --choose-from "<seed 0>/main-{level}-b0.jsonl" \
       --expect-choose-seed 0 --rows "<seed 1>/main-{level}-b0.jsonl" --expect-seed 1 \
       --expect-episodes 285 --out results/q3/selective-context-s1.json
+
+*Clock note, 2026-12-06 01:28 EST.* Four headings above carried times typed
+from memory that ran up to 24 minutes ahead of the clock. They now show the
+time of the commit that added each section. Nothing else in them changed. The
+three twin-view cells were launched at 01:26 from `8b363da`.
