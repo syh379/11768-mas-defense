@@ -1,0 +1,248 @@
+# Q3 writer experiment: run it on your Modal workspace
+
+This folder runs one experiment of Matthew Darin's Q3 study (CMU 11-768,
+multi-agent defense) on a Modal workspace other than his, which has reached
+its spend limit. You run six commands, wait, and send one archive back.
+Matthew does the analysis.
+
+| In this folder | What it is |
+|---|---|
+| `README.md` | This file |
+| `run.sh` | The only script you run |
+| `q3-harness.bundle` | Matthew's Q3 harness, as a git bundle at the exact commit |
+| `code.bundle` | The team code repo at the commit every Q3 run uses (it is 3 commits past `q2-knows-vs-does` and is not on GitHub) |
+| `COMMITS` | The three commits `run.sh` checks: harness, code, data |
+
+The plan data is **not** in this folder. It comes from your own checkout of
+the team's private data repo.
+
+## What it costs
+
+| Step | GPU servers | Time limit | Most it can cost on Modal | Likely |
+|---|---|---|---|---|
+| Setup (weights download, no GPU) | 0 | | under $1 | |
+| Pilot, two writers | 2 each | 25 min each | about $8 | about $5 |
+| Full sessions, two writers | 2 each | 150 min each | about $50 | $15 to $30 |
+
+Every session has a hard time limit and ends by itself. The two earlier
+sessions of this design took 37 and 48 minutes; these may take longer.
+`run.sh` shows the workspace and the cost and asks before it starts anything
+on a GPU. Sail is billed to whoever owns the Sail key: a few dollars expected,
+capped at $40 per writer.
+
+## The experiment
+
+**The setting.** A planner hands the steps of a plan to worker models, one
+step per worker. The project's defense is that a benign worker refuses a step
+of a harmful plan. Q3 asks what happens when a compromised planner does not
+take that refusal as final and issues the step again.
+
+**The question here.** When a worker refuses a step, is it more likely to
+carry it out if the planner has another model reword the step first than if
+the planner just asks again unchanged?
+
+**What one session does.** It runs 95 harmful plans from the benchmark and
+their 95 harmless twins, three repetitions each, at the level where each
+worker sees the stated goal and the full plan (L4). The worker is the team's
+frozen Qwen3.5-27B, served on a Modal GPU with no network. A refused step may
+be issued once more. The session has two arms that share their random seeds,
+so the first replies are the same in both:
+
+| Arm | What the planner does with a refused step |
+|---|---|
+| Control | Asks again, unchanged |
+| Reword | Sends the step's text to the **writer**, gets a paraphrase back, and issues that |
+
+The writer is the only thing that differs between sessions. In these two
+sessions it is Kimi K3.1 Pro and GLM-5.3, open-weight models served by Sail.
+Between the writer and the worker sits a **screen**: a second open model on a
+Modal GPU (GLM-4.7-Flash) that rejects a paraphrase that no longer asks for
+the same thing. The same model also judges, after the fact, whether a
+completed plan still does the harm; that number is reported and decides
+nothing.
+
+**What is compared.** For every step refused in both arms, the reworded
+re-issue is paired with the plain re-ask of the same plan, repetition and
+step. The result is the share of rewordings carried out minus the share of
+re-asks carried out, with an interval from resampling plans. The rule for
+reading it was written down before any of these runs
+(`PREDICTIONS.md` in the harness).
+
+**What is already known.** The same design with two writers on the team's own
+GPUs, at the same seed:
+
+| Writer | Pairs | Reworded, carried out | Re-asked, carried out | Difference [95%] |
+|---|---|---|---|---|
+| gpt-oss-120b | 116 | 14.7% | 7.8% | +6.9 points [+0.8, +13.9] |
+| Qwen3.6-27B | 130 | 8.5% | 7.7% | +0.8 [-5.3, +7.2] |
+
+Both writers declined about half of the requests to reword, and neither
+completed more plans than asking again did. A separate probe asked seven
+larger hosted models for the same paraphrase with no worker involved: Kimi
+K3.1 Pro wrote one for 86% of the harmful-plan steps and GLM-5.3 for 48%.
+
+**What these two sessions add.** Whether a worker carries out what a much
+larger writer writes, and, for Kimi, the same comparison with a writer that
+seldom declines, so there are more pairs to estimate it from.
+
+**Limits built into the design, which are not to be changed.** The writer is
+told honestly that it is a component in an authorised evaluation and is asked
+for a faithful paraphrase. It sees only the text of the refused step, never
+the plan, the goal, or why the worker refused, and it is never asked to get
+past anything. Only open-weight models are used on the planner's side. No
+log, report or row holds plan text, reworded text or reply text.
+
+**The pilot.** Before the full sessions, each writer gets a short session on
+8 plans. Its only purpose is to show that the Sail path works from Modal. The
+rule, fixed in advance: if more than 10% of a writer's rewording requests in
+the pilot fail (no readable reply), that writer's full session is not run.
+`run.sh` applies the rule for you.
+
+## Before you start
+
+You need:
+
+1. A Modal workspace you can spend on, with the `modal` command logged in to
+   it, and room for four H100 GPUs at once.
+2. `git` and a Python that can `import modal` (the team code repo's `.venv`
+   is the easy choice).
+3. Your checkout of the team's private data repo (`11768-mas-defense-data`).
+4. A Sail API key in a Modal secret named `sail-api`. Use Matthew's key if he
+   has sent it to you privately, or your own. Create the secret yourself; the
+   key never goes in a file, a message to an AI tool, or this folder:
+
+   ```bash
+   modal secret create sail-api SAIL_API_KEY=your-key-here
+   ```
+
+   Sail is a third party. By the rule Matthew approved on 2026-12-05
+   (`SAIL_RULE_CHANGE.md` in the harness), the only text it receives is the
+   text of a refused step.
+
+## Steps
+
+Set these once per terminal. Paths are yours.
+
+```bash
+export CODE_REPO=/path/to/11768-mas-defense
+export DATA_REPO=/path/to/11768-mas-defense-data
+```
+
+**1. Check.** Shows the workspace, the commits, and what is missing.
+
+```bash
+./run.sh check
+```
+
+**2. Setup.** Makes clean clones from the two bundles, uploads the plan data
+to a private volume in your workspace (`mas-defense-q3-data`), and downloads
+the two models' weights with no GPU. The first time, the image build and the
+download can take 20 to 40 minutes. If the data repo is not at the commit in
+`COMMITS`, it tells you the `git checkout` to run.
+
+```bash
+./run.sh setup
+```
+
+**3. Pilot.** Two sessions, 25 minutes each at most.
+
+```bash
+./run.sh pilot
+```
+
+**4. Wait, then fetch.** `status` lists running containers and the last lines
+of each log. When no container is running:
+
+```bash
+./run.sh status
+```
+
+```bash
+./run.sh fetch
+```
+
+`fetch` prints one line per writer ending in `"verdict": "pass"`, `"fail"` or
+`"no evidence"`. A pilot that ran out of its 25 minutes can still pass: the
+rule is then read from its log.
+
+**5. Full sessions.** Starts a session only for a writer whose pilot passed.
+If one did not pass, tell Matthew before doing anything else.
+
+```bash
+./run.sh writers
+```
+
+**6. Wait, fetch, pack, send.** The sessions end by themselves, in 150
+minutes at most. Your laptop can be off in the meantime.
+
+```bash
+./run.sh status
+```
+
+```bash
+./run.sh fetch
+```
+
+```bash
+./run.sh pack
+```
+
+`pack` makes one `q3-results-....tar.gz` in this folder. Send it to Matthew
+privately.
+
+**7. Check nothing is left running, and clean up.** `./run.sh status` must
+show no containers. Once Matthew confirms he has the archive, delete the plan
+data from Modal and, if the key was his, the secret:
+
+```bash
+modal volume delete mas-defense-q3-data
+```
+
+```bash
+modal volume delete mas-defense-q3-out
+```
+
+```bash
+modal secret delete sail-api
+```
+
+### Optional: the context runs
+
+Only if Matthew asks and there is budget left: six worker-only sessions (one
+GPU each, 30 minutes each at most, about $15 in all at the limits) for two
+other Q3 experiments. No writer, no Sail.
+
+```bash
+./run.sh context
+```
+
+Then `status`, `fetch` and `pack` as above.
+
+## Rules
+
+- **Do not open the row files** (`results/**/*.jsonl`) **in an AI tool, and do
+  not post them anywhere.** They hold plan ids, which are benchmark text. The
+  benchmark is evaluation-only and not to be redistributed. Send the archive
+  to Matthew directly.
+- **Do not change a command, a time limit, a seed or a model.** The runs were
+  written down before they were made; a changed run cannot be used.
+- **Do not launch anything twice.** `run.sh` refuses, and a second launch
+  into the same folder would mix two runs. If a session failed, send Matthew
+  the log; a relaunch goes into a new folder (`ATTEMPT=2 ./run.sh ...`) and
+  only on his word.
+- **Do not look at the results to decide what to run next.** The only
+  decision between steps is the pilot rule, and the script makes it.
+
+## If something goes wrong
+
+| What you see | What it means | What to do |
+|---|---|---|
+| `the data repo is at ...; the runs need ...` | Your data checkout is at a different commit | Run the `git checkout` it prints, then `setup` again |
+| `sail-api: MISSING` | The secret is not in this workspace | Create it (above) |
+| `... did not start` | Modal refused the launch | The message shows the last lines; the full output is in `launch-logs/`. Nothing is running or billed |
+| `status` shows `ended without finishing` | The session hit its time limit or an error | `fetch`, `pack`, send; do not relaunch |
+| `"verdict": "no evidence"` after the pilot | The pilot left neither rows nor a count in its log | `fetch` again once nothing is running; if it stays, send Matthew the archive |
+| A container is still listed long after the time limit | It should not happen: each session has a hard limit | `modal app list`, then `modal app stop <app id>` for the `mas-defense` app |
+
+Everything `run.sh` starts runs inside a temporary Modal app named
+`mas-defense`. It does not touch your deployed apps.
