@@ -1933,3 +1933,14 @@ Matthew, 2026-12-06: gpt-oss-120b is a weak writer to rest the comparison on;
       --expect Olmo-3.1-32B=judge-olmo@d751054 --expect Kimi-K3.1-Pro=sail:kimi-k3.1-pro@<commit> \
       --expect GLM-5.3=sail:glm-5.3@<commit> \
       --expect-seed 1 --expect-episodes 285 --out results/q3/matched-s1.json
+
+### Context ladder: the first launch made no call (2026-12-06, 01:25 EST)
+
+The five cells launched at 00:54 from `21e1e20` each stopped within a minute,
+before any model was called: a worker-only run started by
+`scripts/modal_remote.py` tried to start the Modal app it was already running
+inside (`q1_worker.open_backend`). Every earlier run on Modal had a writer or
+a judge and took the other path. Fixed by having `open_backend` ask the
+running app, as `open_backends` does; the worker, its settings and its prompts
+are unchanged. No row exists from the first launch. The cells are relaunched
+from the commit that holds this note, with the same command.

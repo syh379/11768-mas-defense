@@ -167,6 +167,14 @@ def open_backend(name: str, minutes: float | None, code: str | os.PathLike | Non
     spec = json.loads((root / "configs" / "models.json").read_text())[name]
     if not minutes:
         raise SystemExit(f"{spec['repo']} needs --minutes, the longest the GPU may stay up")
+    import modal
+    if not modal.is_local():
+        # Started by scripts/modal_remote.py, this process is a function of the
+        # app, which is already running, and the code repo's `connect` would
+        # try to start it again. `open_backends` asks the running app instead.
+        with open_backends({"worker": name}, minutes, code) as opened:
+            yield opened["worker"]
+        return
     from mas_defense.modal_app import connect      # needs Modal, which the stub doesn't
     from mas_defense.serving import dollars
     print(f"{spec['repo']}: at most {minutes:g} minutes up, about ${dollars(minutes):.2f}",

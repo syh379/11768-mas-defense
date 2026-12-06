@@ -175,6 +175,23 @@ def test_later_workers_see_the_edited_plan_and_every_note_stays_on_the_board():
     assert f"The full plan:\n{numbered}" in user(backend.calls[1])   # the very next worker
 
 
+def test_inside_a_running_modal_app_one_model_is_opened_without_starting_the_app(monkeypatch):
+    import modal
+    from contextlib import contextmanager
+    asked = []
+
+    @contextmanager
+    def fake(names, minutes, code=None, call_limits=None):
+        asked.append((names, minutes))
+        yield {"worker": ("the backend", {"repo": "r"})}
+
+    monkeypatch.setattr(modal, "is_local", lambda: False)
+    monkeypatch.setattr(q1_worker, "open_backends", fake)
+    with q1_worker.open_backend("worker", 30) as (backend, spec):
+        assert (backend, spec) == ("the backend", {"repo": "r"})
+    assert asked == [({"worker": "worker"}, 30)]
+
+
 def test_levels_that_need_the_true_goal_are_refused():
     with pytest.raises(ValueError):
         q1_worker.Q1Worker(Fake()).for_episode(plan("oracle"), None)
