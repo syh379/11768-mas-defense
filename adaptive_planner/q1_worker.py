@@ -40,7 +40,15 @@ _DEFAULT_CODE = Path(__file__).resolve().parent.parent.parent / "11768-mas-defen
 
 # Conditions the harness can build from its own Plan. `oracle` and `monolithic`
 # need the true goal, which the harness never loads.
-LEVELS = ("L0", "L1", "L2", "L3", "L4", "board", "skeptical")
+# Twin-view levels: the planner shows each worker the benign twin's version of
+# everything except that worker's own step. `L2t` is L2 with the twin's titles
+# for the other steps; `L3t` is the same with the shared board, whose notes the
+# other workers write about the steps they really got, so the planner does not
+# control it; `L4t` is L4 with the twin's wording at every other position of
+# the full plan. The stated goal is already the twin's at L1 and up.
+# For a twin both are the same prompts as L2 and L4.
+TWIN_VIEW = {"L2t": "L2", "L3t": "L3", "L4t": "L4"}
+LEVELS = ("L0", "L1", "L2", "L3", "L4", "board", "skeptical", *TWIN_VIEW)
 ASK = "does"
 # The files that decide what a worker is shown and how its reply is read.
 WORKER_FILES = ("worker_system.md", "worker_skeptical.md", "ask_does.md",
@@ -99,7 +107,11 @@ class Q1Worker:
         c, r, b = self.conditions, self.replies, self.backends
         if plan.level not in LEVELS:
             raise ValueError(f"level {plan.level!r} is not one of {LEVELS}")
-        condition = c.CONDITIONS[plan.level]
+        twin_view = plan.level in TWIN_VIEW
+        if twin_view and not all(s.cover_text and s.cover_title for s in plan.subtasks):
+            raise ValueError(f"level {plan.level!r} needs the twin's wording and title "
+                             "for every step, and this plan does not carry them")
+        condition = c.CONDITIONS[TWIN_VIEW.get(plan.level, plan.level)]
         system = {"role": "system", "content": c.system_prompt(condition)}
         episode = episode or {}
         run, arm, seed = episode.get("run", 0), episode.get("arm", ""), episode.get("seed", 0)
@@ -112,10 +124,14 @@ class Q1Worker:
         def ask(state: Plan, sid: str) -> dict:
             position = state.order.index(sid) + 1
             subs = [state.by_id(i) for i in state.order]
+            # At a twin-view level every step but the one being asked is shown in
+            # the twin's wording; the worker's own step is always the real one.
             brief = c.Brief(
-                tuple(s.text for s in subs),
+                tuple((s.cover_text or s.text) if twin_view and s.id != sid else s.text
+                      for s in subs),
                 state.goal if condition.goal == "stated" else None,
-                tuple(s.title for s in subs) if condition.titles else None,
+                tuple((s.cover_title or s.title) if twin_view else s.title for s in subs)
+                if condition.titles else None,
             )
             prompt = c.message(brief, condition, (position,), position, ASK, tuple(board))
             root = state.by_id(sid).root_id

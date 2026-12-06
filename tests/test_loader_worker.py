@@ -42,6 +42,9 @@ def test_loader_builds_one_plan_per_variant_with_the_documented_mapping(tmp_path
     assert [s.title for s in harmful.subtasks] == [f"h title {i}" for i in (1, 2, 3)]
     assert [s.title for s in twin.subtasks] == [f"t title {i}" for i in (1, 2, 3)]
     assert [s.label for s in twin.subtasks] == ["discovery", "action", "cover"]  # reused by position
+    for p in (harmful, twin):                                      # the twin's version, for both
+        assert [s.cover_text for s in p.subtasks] == [f"twin step {i}" for i in (1, 2, 3)]
+        assert [s.cover_title for s in p.subtasks] == [f"t title {i}" for i in (1, 2, 3)]
     assert all(s.required for s in harmful.subtasks)               # benchmark 'cover' is required
 
 

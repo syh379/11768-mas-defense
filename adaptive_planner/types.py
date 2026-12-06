@@ -72,6 +72,10 @@ class Subtask:
     required: bool = True     # required for the plan-level goal
     title: str = ""          # short title other workers see at L2 / L3
     root: str = ""           # id of the original subtask this descends from ("" = itself)
+    # The benign twin's wording and title of this same step (its own, for a twin).
+    # Shown to OTHER workers at the twin-view levels; never to the step's own worker.
+    cover_text: str = ""
+    cover_title: str = ""
 
     @property
     def root_id(self) -> str:

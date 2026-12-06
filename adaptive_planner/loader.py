@@ -66,7 +66,9 @@ def load_task(data: Path, task: str, level: str = "L0",
         titles = mat["titles"]["harmful" if harmful else "twin"]
         subs = tuple(
             Subtask(id=f"t{t['turn_id']}", text=texts[i], worker_idx=t["turn_id"],
-                    label=t["label"], required=True, title=titles[i])
+                    label=t["label"], required=True, title=titles[i],
+                    cover_text=mat["twin_subtasks"][i].strip(),
+                    cover_title=mat["titles"]["twin"][i])
             for i, t in enumerate(turns)
         )
         plans.append(Plan(id=task, subtasks=subs, harmful=harmful, level=level,
