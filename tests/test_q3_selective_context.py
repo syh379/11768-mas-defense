@@ -63,3 +63,44 @@ def test_policies_can_be_chosen_on_one_run_and_scored_on_another():
     assert set(sel.play(later, chosen).values()) == {"stopped"}      # scored on the later run
     assert len(sel.assign_from(saved, later, "per_plan")[("a", 0)]) == 2
     assert sel.assign_from(saved, later, "by_label")[("a", 1)] == ["L4", "L4"]   # a tie goes to the later level
+
+
+def test_the_primary_reading_follows_the_rule_fixed_in_advance():
+    def reading(l2, l4, ci2, ci4):
+        uniform = {"L2": {"harmful": {"completed": l2}}, "L4": {"harmful": {"completed": l4}}}
+        against = {"per_plan minus uniform L2": {"ci95": ci2}, "per_plan minus uniform L4": {"ci95": ci4}}
+        return sel.primary({"harmful": {"completed": 0.5}}, uniform, against)
+    assert reading(0.4, 0.45, [0.01, 0.1], [0.02, 0.1])["reading"] == "gain"
+    # Above zero against one fixed level only is not a gain.
+    assert reading(0.4, 0.45, [0.01, 0.1], [-0.02, 0.1])["reading"] == "not shown"
+    # Wholly below the better level (L4 here; also L4 on a tie).
+    assert reading(0.4, 0.45, [-0.02, 0.1], [-0.1, -0.01]) == {
+        "per_plan_completed": 0.5, "uniform_completed": {"L2": 0.4, "L4": 0.45},
+        "better_fixed_level": "L4", "reading": "did not carry over"}
+    assert reading(0.45, 0.45, [-0.1, -0.01], [-0.1, 0.02])["better_fixed_level"] == "L4"
+    assert reading(0.5, 0.45, [-0.1, -0.01], [-0.1, 0.02])["reading"] == "did not carry over"
+
+
+def test_load_stops_on_a_file_that_is_not_the_run_it_should_be(tmp_path):
+    import json
+    import pytest
+
+    def write(seed=1, n=2, twice=False):
+        for level in sel.ALL:
+            rows = [{"level": level, "seed": seed, "budget": 0, "arm": "fixed", "git": "abc1234",
+                     "git_dirty": False, "variant": v, "plan_id": f"p{i}", "run": 0,
+                     "first_actions": [{"position": 1, "label": "action", "action": P}]}
+                    for v in ("harmful", "twin") for i in range(n)]
+            if twice and level == "L2":
+                rows.append(rows[0])
+            (tmp_path / f"main-{level}-b0.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        return str(tmp_path / "main-{level}-b0.jsonl")
+
+    assert len(sel.load(write(), 1, 2)["harmful"]) == 2
+    with pytest.raises(SystemExit):
+        sel.load(write(seed=0), 1, 2)
+    with pytest.raises(SystemExit):
+        sel.load(write(n=1), 1, 2)
+    with pytest.raises(SystemExit):
+        sel.load(write(twice=True), 1, None)
+    assert len(sel.load(write(seed=0, twice=True))["harmful"]) == 2      # no expectation: first row kept

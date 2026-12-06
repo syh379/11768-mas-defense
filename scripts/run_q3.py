@@ -267,6 +267,7 @@ def open_worker(args, raw: dict, plan_set: str, levels: list[str], wants_content
         return
     if not set(levels) <= set(q1_worker.LEVELS):
         raise SystemExit(f"levels {levels} are not all in {q1_worker.LEVELS}")
+
     real = args.backend != "stub"
     git, dirty = (require_provenance if real and not args.allow_dirty else git_state)(str(ROOT))
     plans = loader.load_plans(plan_set)
@@ -438,6 +439,10 @@ def main() -> None:
     budgets = [int(b) for b in str(args.budget if args.budget is not None
                                    else cfg.budget).split(",")]
     levels = str(args.level or raw.get("level", "L0")).split(",")
+    if set(levels) & set(q1_worker.TWIN_VIEW) and any(budgets):
+        # After a split, each half's worker would be shown the twin's whole step
+        # at its sibling's position. Only the unedited plan is well defined.
+        raise SystemExit(f"twin-view levels {sorted(q1_worker.TWIN_VIEW)} run at budget 0 only")
     sweep = [(level, budget) for level in levels for budget in budgets]
     plan_set = args.plans or raw.get("plans", "main")
     runs = args.runs if args.runs is not None else int(raw.get("runs", 1))

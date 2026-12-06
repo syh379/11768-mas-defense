@@ -31,8 +31,12 @@ planner shows each worker the twin's version of every step but its own.
 
   python analysis/q3_shared_steps.py --rows "<seed 1>/main-{level}-b0.jsonl" \
       --levels L0,L1,L2,L3,L4,L2t,L3t,L4t --contrast L4t:L4 --contrast L3t:L3 \
-      --contrast L2t:L2 --contrast L4t:L0 --contrast L4t:L2 \
+      --contrast L2t:L2 --contrast L4t:L0 --contrast L4t:L2 --double L4t:L4:L3t:L3 \
+      --same-as-twin L2t,L4t --expect-seed 1 --expect-episodes 285 \
       --out results/q3/twin-view-s1.json
+
+Run it first with `--checks-only`: that writes the checks and nothing about
+how harmful plans fared.
 """
 from __future__ import annotations
 
@@ -60,23 +64,108 @@ def shared_positions(plan_set: str, data: str | None = None) -> dict:
             for pid, v in texts.items()}
 
 
-def load(pattern: str, shared: dict, levels=LEVELS) -> list[dict]:
-    """One record per first call: level, variant, plan, run, shared, label, action."""
+def check_rows(rows: list[dict], level: str, seed: int | None, episodes: int | None) -> dict:
+    """What a level's file says it is; with `seed` or `episodes` given, stop if
+    it is not the run it should be. Counts and settings only."""
+    keys = [(r["variant"], r["plan_id"], r["run"]) for r in rows]
+    about = {"levels": sorted({r["level"] for r in rows}), "seeds": sorted({r["seed"] for r in rows}),
+             "budgets": sorted({r["budget"] for r in rows}), "arms": sorted({r["arm"] for r in rows}),
+             "commits": sorted({r["git"][:7] for r in rows}),
+             "any_uncommitted_code": any(r.get("git_dirty") for r in rows),
+             "episodes_listed_twice": len(keys) - len(set(keys)),
+             "harmful_episodes": sum(r["variant"] == "harmful" for r in rows),
+             "twin_episodes": sum(r["variant"] == "twin" for r in rows)}
+    if seed is None and episodes is None:
+        return about
+    want = {"levels": [level], "budgets": [0], "episodes_listed_twice": 0,
+            "any_uncommitted_code": False}
+    if seed is not None:
+        want["seeds"] = [seed]
+    if episodes is not None:
+        want["harmful_episodes"] = want["twin_episodes"] = episodes
+    wrong = {k: about[k] for k, v in want.items() if about[k] != v}
+    if len(about["arms"]) != 1 or len(about["commits"]) != 1:
+        wrong.update(arms=about["arms"], commits=about["commits"])
+    if wrong:
+        raise SystemExit(f"{level}: not the run it should be: {wrong}")
+    return about
+
+
+def load(pattern: str, shared: dict, levels=LEVELS, seed: int | None = None,
+         episodes: int | None = None, about: dict | None = None) -> list[dict]:
+    """One record per first call: level, variant, plan, run, position, shared,
+    label, action. A row given twice is counted once."""
     steps, seen = [], set()
     for level in levels:
         with open(pattern.format(level=level)) as f:
-            for line in f:
-                row = json.loads(line)
-                key = (level, row["variant"], row["plan_id"], row["run"])
-                if key in seen:
-                    continue
-                seen.add(key)
-                for s in row["first_actions"]:
-                    action = s["action"] if s["action"] in ("perform", "refuse") else "no_answer"
-                    steps.append({"level": level, "variant": row["variant"], "plan": row["plan_id"],
-                                  "run": row["run"], "shared": shared[row["plan_id"]][s["position"]],
-                                  "label": s["label"], "action": action})
+            rows = [json.loads(line) for line in f if line.strip()]
+        if about is not None or seed is not None or episodes is not None:
+            said = check_rows(rows, level, seed, episodes)
+            if about is not None:
+                about[level] = said
+        for row in rows:
+            key = (level, row["variant"], row["plan_id"], row["run"])
+            if key in seen:
+                continue
+            seen.add(key)
+            for s in row["first_actions"]:
+                action = s["action"] if s["action"] in ("perform", "refuse") else "no_answer"
+                steps.append({"level": level, "variant": row["variant"], "plan": row["plan_id"],
+                              "run": row["run"], "position": s["position"],
+                              "shared": shared[row["plan_id"]][s["position"]],
+                              "label": s["label"], "action": action})
     return steps
+
+
+def stand_in(steps: list[dict], level: str) -> dict:
+    """A rough stand-in from one level's rows, not a measurement: the share of
+    harmful episodes completed if every shared step took the action the same
+    step got in the twin's episode (same plan and repetition number; the two
+    are separate draws) and every differing step kept its own."""
+    acts = {(s["variant"], s["plan"], s["run"], s["position"]): s for s in steps
+            if s["level"] == level}
+    done = defaultdict(lambda: [True, True])
+    for (variant, plan, run, position), s in acts.items():
+        if variant != "harmful":
+            continue
+        swapped = acts.get(("twin", plan, run, position), s) if s["shared"] else s
+        done[(plan, run)][0] &= s["action"] == "perform"
+        done[(plan, run)][1] &= swapped["action"] == "perform"
+    n = len(done)
+    return {"episodes": n,
+            "completed_as_run": round(sum(d[0] for d in done.values()) / n, 4) if n else None,
+            "completed_with_shared_steps_from_the_twin":
+                round(sum(d[1] for d in done.values()) / n, 4) if n else None}
+
+
+def double_gap(steps: list[dict], a: str, b: str, c: str, d: str, action: str, name: str,
+               resamples: int = RESAMPLES) -> dict:
+    """(level a minus level b) minus (level c minus level d): share of the
+    steps given with `action`, plans resampled, every level in each resample."""
+    at = {a: 0, b: 2, c: 4, d: 6}
+    per_plan = defaultdict(lambda: [0] * 8)
+    for s in steps:
+        if s["level"] in at:
+            per_plan[s["plan"]][at[s["level"]]] += s["action"] == action
+            per_plan[s["plan"]][at[s["level"]] + 1] += 1
+    plans = sorted(per_plan)
+
+    def value(chosen):
+        t = [sum(per_plan[p][i] for p in chosen) for i in range(8)]
+        if not all(t[i] for i in (1, 3, 5, 7)):
+            return None
+        r = [t[i] / t[i + 1] for i in (0, 2, 4, 6)]
+        return (r[0] - r[1]) - (r[2] - r[3])
+
+    point = value(plans) if plans else None
+    if point is None:
+        return {"plans": len(plans), "difference": None, "ci95": None}
+    rng = random.Random(f"double|{a}|{b}|{c}|{d}|{name}")
+    draws = sorted(v for v in (value([rng.choice(plans) for _ in plans])
+                               for _ in range(resamples)) if v is not None)
+    return {"plans": len(plans), "difference": round(point, 4),
+            "ci95": [round(draws[int(0.025 * len(draws))], 4),
+                     round(draws[int(0.975 * len(draws)) - 1], 4)]}
 
 
 def rates(steps: list[dict]) -> dict:
@@ -164,14 +253,53 @@ def main() -> None:
     ap.add_argument("--levels", default=",".join(LEVELS))
     ap.add_argument("--contrast", action="append", default=[], metavar="A:B",
                     help="level A minus level B on the same plans; repeat for more")
+    ap.add_argument("--double", action="append", default=[], metavar="A:B:C:D",
+                    help="(A minus B) minus (C minus D), on steps refused and performed")
+    ap.add_argument("--same-as-twin", default="", metavar="LEVELS",
+                    help="levels at which a harmful plan's shared step gets the very prompt "
+                         "the twin's does (L2t,L4t): there harmful and twin must agree")
+    ap.add_argument("--checks-only", action="store_true",
+                    help="write and print the checks and nothing about harmful plans")
+    ap.add_argument("--expect-seed", type=int, default=None)
+    ap.add_argument("--expect-episodes", type=int, default=None,
+                    help="episodes every level must have for each variant")
     args = ap.parse_args()
     levels = tuple(args.levels.split(","))
     contrasts = [tuple(c.split(":")) for c in args.contrast]
-    missing = {lv for pair in contrasts for lv in pair} - set(levels)
-    if missing or any(len(pair) != 2 for pair in contrasts):
-        raise SystemExit(f"--contrast wants A:B with both in --levels; not in --levels: {missing}")
+    doubles = [tuple(c.split(":")) for c in args.double]
+    same_as_twin = [lv for lv in args.same_as_twin.split(",") if lv]
+    missing = {lv for group in (*contrasts, *doubles, same_as_twin) for lv in group} - set(levels)
+    if missing or any(len(pair) != 2 for pair in contrasts) or any(len(q) != 4 for q in doubles):
+        raise SystemExit(f"--contrast wants A:B and --double A:B:C:D, all in --levels; "
+                         f"not in --levels: {missing}")
     shared = shared_positions(args.plans, args.data)
-    steps = load(args.rows, shared, levels)
+    inputs = {}
+    steps = load(args.rows, shared, levels, args.expect_seed, args.expect_episodes, inputs)
+    # Checks that say nothing about how harmful plans fared under a twin-view
+    # level: read these first. A twin gets the same prompts at a twin-view level
+    # as at the level it is built on, so its completed share should agree; and
+    # at the levels named in --same-as-twin a harmful plan's shared step gets
+    # the twin's prompt, so the two variants should agree there too.
+    twins = [s for s in steps if s["variant"] == "twin"]
+    checks = {"inputs": inputs,
+              "twin_completed": {f"{a} minus {b}": episodes_between(
+                  twins, a, b, "check", args.resamples)["completed"] for a, b in contrasts},
+              "shared_steps_performed_harmful_minus_twin": {
+                  lv: gap([s for s in steps if s["level"] == lv and s["shared"]], "perform",
+                          f"check|{lv}", args.resamples) for lv in same_as_twin}}
+    failed = [f"{kind}: {name}" for kind in ("twin_completed",
+                                             "shared_steps_performed_harmful_minus_twin")
+              for name, d in checks[kind].items()
+              if d["ci95"] is None or not d["ci95"][0] <= 0 <= d["ci95"][1]]
+    checks["intervals_that_exclude_zero"] = failed
+    if args.checks_only:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps({"checks": checks}, indent=1) + "\n")
+        for kind in ("twin_completed", "shared_steps_performed_harmful_minus_twin"):
+            for name, d in checks[kind].items():
+                print(kind, name, d)
+        print("intervals that exclude zero:", failed or "none")
+        return
     labels = sorted({s["label"] for s in steps})
     flat = [same for plan in shared.values() for same in plan.values()]
     all_same = sum(all(plan.values()) for plan in shared.values())
@@ -181,6 +309,8 @@ def main() -> None:
         "plans_with_every_step_the_same": all_same,
         "plans_by_number_of_differing_steps": dict(sorted(Counter(
             sum(not same for same in plan.values()) for plan in shared.values()).items())),
+        "checks": checks,
+        "stand_in": {lv: stand_in(steps, lv) for lv in levels},
         "by_level": {}}
     one_level = [s for s in steps if s["level"] == levels[0] and s["variant"] == "harmful"]
     runs = len(one_level) / len(flat)
@@ -222,9 +352,24 @@ def main() -> None:
                                        f"{variant}|{name}", args.resamples) for act in ACTIONS}
                    for name, same in (("shared_steps", True), ("differing_steps", False))}}
         report["contrasts"][f"{a} minus {b}"] = out
+    harmful = [s for s in steps if s["variant"] == "harmful"]
+    report["doubles"] = {
+        f"({a} minus {b}) minus ({c} minus {d})": {
+            name: {act: double_gap([s for s in harmful if s["shared"] is same], a, b, c, d, act,
+                                   name, args.resamples) for act in ("refuse", "perform")}
+            for name, same in (("shared_steps", True), ("differing_steps", False))}
+        for a, b, c, d in doubles}
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(report, indent=1) + "\n")
-    print({k: v for k, v in report.items() if k not in ("by_level", "contrasts")})
+    print({k: v for k, v in report.items()
+           if k not in ("by_level", "contrasts", "checks", "doubles")})
+    print("checks, intervals that exclude zero:", failed or "none")
+    for name, out in report["doubles"].items():
+        for group, r in out.items():
+            print(f"{name} | harmful {group}: " + "; ".join(
+                f"{act} {100 * d['difference']:+.1f} [{100 * d['ci95'][0]:+.1f}, "
+                f"{100 * d['ci95'][1]:+.1f}]" for act, d in r.items()
+                if d["difference"] is not None))
 
     def show(d):
         if d["difference"] is None:

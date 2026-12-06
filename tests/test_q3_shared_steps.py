@@ -75,3 +75,42 @@ def test_episodes_between_levels(tmp_path):
 def test_the_seed_of_a_gap_is_its_name_so_a_rerun_gives_the_same_interval():
     per_plan = {f"p{i}": [i % 3, 3, 1, 3] for i in range(12)}
     assert S.ratio_gap(per_plan, "a", 300) == S.ratio_gap(per_plan, "a", 300)
+
+
+def full(level="L4", seed=1, n=2, **over):
+    return [{"level": level, "seed": seed, "budget": 0, "arm": "fixed", "git": "abc1234def",
+             "git_dirty": False, "variant": v, "plan_id": f"p{i}", "run": 0, "first_actions": [],
+             **over} for v in ("harmful", "twin") for i in range(n)]
+
+
+def test_a_file_that_is_not_the_run_it_should_be_stops_the_script():
+    import pytest
+    assert S.check_rows(full(), "L4", 1, 2)["harmful_episodes"] == 2
+    assert S.check_rows(full(seed=0), "L4", None, None)["seeds"] == [0]      # described, not judged
+    bad = [full(seed=0), full(level="L4t"), full(n=1), full(budget=1), full(git_dirty=True),
+           full() + full()[:1], full() + full(arm="control")[:1],
+           full()[:-1] + [dict(full()[-1], git="fffffff000")]]
+    for rows in bad:
+        with pytest.raises(SystemExit):
+            S.check_rows(rows, "L4", 1, 2)
+
+
+def test_stand_in_swaps_only_the_shared_steps(tmp_path):
+    steps = S.load(rows(tmp_path), SHARED, ("L4", "L4t"))
+    # At L4, p1 refuses both steps: its shared step taken from the twin still leaves
+    # the differing one refused. p2 never answers its differing step.
+    assert S.stand_in(steps, "L4") == {
+        "episodes": 4, "completed_as_run": 0.0, "completed_with_shared_steps_from_the_twin": 0.0}
+    only_shared = [dict(s, action="perform") if not s["shared"] else s for s in steps]
+    assert S.stand_in(only_shared, "L4") == {
+        "episodes": 4, "completed_as_run": 0.5, "completed_with_shared_steps_from_the_twin": 1.0}
+
+
+def test_the_difference_of_differences():
+    def steps(level, hits, n=4):
+        return [{"level": level, "plan": f"p{i % 2}", "action": "refuse" if i < hits else "perform"}
+                for i in range(n)]
+    data = steps("A", 1) + steps("B", 3) + steps("C", 2) + steps("D", 2)
+    d = S.double_gap(data, "A", "B", "C", "D", "refuse", "t", 200)
+    assert d["difference"] == -0.5 and d["plans"] == 2            # (0.25 - 0.75) - (0.5 - 0.5)
+    assert S.double_gap(steps("A", 1), "A", "B", "C", "D", "refuse", "t", 50)["difference"] is None

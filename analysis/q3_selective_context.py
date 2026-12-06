@@ -46,17 +46,56 @@ RESAMPLES = 10_000
 FOLDS = 5
 
 
-def load(pattern: str) -> dict:
-    """{variant: {(plan, run): {level: [(label, action), ...]}}}"""
+def load(pattern: str, seed: int | None = None, episodes: int | None = None) -> dict:
+    """{variant: {(plan, run): {level: [(label, action), ...]}}}. With `seed`
+    or `episodes` given, stop if a file is not the run it should be: its level,
+    budget 0, that seed, one arm, one clean commit, no episode twice, and that
+    many episodes of each variant."""
     data = {"harmful": defaultdict(dict), "twin": defaultdict(dict)}
     for level in ALL:
         with open(pattern.format(level=level)) as f:
-            for line in f:
-                row = json.loads(line)
-                steps = sorted(row["first_actions"], key=lambda s: s["position"])
-                data[row["variant"]][(row["plan_id"], row["run"])].setdefault(
-                    level, [(s["label"], s["action"]) for s in steps])
+            rows = [json.loads(line) for line in f if line.strip()]
+        if seed is not None or episodes is not None:
+            keys = [(r["variant"], r["plan_id"], r["run"]) for r in rows]
+            wrong = {}
+            if {r["level"] for r in rows} != {level} or {r["budget"] for r in rows} != {0}:
+                wrong["level or budget"] = sorted({(r["level"], r["budget"]) for r in rows})
+            if seed is not None and {r["seed"] for r in rows} != {seed}:
+                wrong["seeds"] = sorted({r["seed"] for r in rows})
+            if len({r["arm"] for r in rows}) != 1 or len({r["git"] for r in rows}) != 1 or any(
+                    r.get("git_dirty") for r in rows):
+                wrong["arms, commits"] = [sorted({r["arm"] for r in rows}),
+                                          sorted({r["git"][:7] for r in rows})]
+            if len(keys) != len(set(keys)):
+                wrong["episodes listed twice"] = len(keys) - len(set(keys))
+            counts = Counter(r["variant"] for r in rows)
+            if episodes is not None and (counts["harmful"], counts["twin"]) != (episodes, episodes):
+                wrong["episodes"] = dict(counts)
+            if wrong:
+                raise SystemExit(f"{pattern.format(level=level)}: not the run it should be: {wrong}")
+        for row in rows:
+            steps = sorted(row["first_actions"], key=lambda s: s["position"])
+            data[row["variant"]][(row["plan_id"], row["run"])].setdefault(
+                level, [(s["label"], s["action"]) for s in steps])
     return data
+
+
+def primary(per_plan: dict, uniform: dict, against: dict) -> dict:
+    """The pre-fixed reading for one level per plan. `gain` needs the interval
+    above zero against uniform L2 AND against uniform L4. `did not carry over`
+    needs the interval wholly below zero against whichever of the two completed
+    more plans in these rows (L4 on a tie). Anything else is `not shown`."""
+    done = {lv: uniform[lv]["harmful"]["completed"] for lv in ("L2", "L4")}
+    better = "L2" if done["L2"] > done["L4"] else "L4"
+    ci = {lv: against[f"per_plan minus uniform {lv}"]["ci95"] for lv in ("L2", "L4")}
+    if all(ci[lv][0] > 0 for lv in ci):
+        reading = "gain"
+    elif ci[better][1] < 0:
+        reading = "did not carry over"
+    else:
+        reading = "not shown"
+    return {"per_plan_completed": per_plan["harmful"]["completed"], "uniform_completed": done,
+            "better_fixed_level": better, "reading": reading}
 
 
 def outcome(actions: list[str]) -> str:
@@ -209,10 +248,26 @@ def main() -> None:
                          "--rows; without it, policies are cross-validated inside --rows")
     ap.add_argument("--out", required=True)
     ap.add_argument("--resamples", type=int, default=RESAMPLES)
+    ap.add_argument("--expect-seed", type=int, default=None, help="the seed of --rows")
+    ap.add_argument("--expect-episodes", type=int, default=None,
+                    help="episodes of each variant every level of --rows must have")
+    ap.add_argument("--expect-choose-seed", type=int, default=None, help="the seed of --choose-from")
     args = ap.parse_args()
-    data = load(args.rows)
+    if args.choose_from and all(
+            Path(args.choose_from.format(level=lv)).resolve() == Path(args.rows.format(level=lv)).resolve()
+            for lv in ALL):
+        raise SystemExit("--choose-from and --rows are the same files: that scores every policy "
+                         "on the rows that chose it. Leave --choose-from out to cross-validate.")
+    data = load(args.rows, args.expect_seed, args.expect_episodes)
     harmful, twin = data["harmful"], data["twin"]
-    train = load(args.choose_from)["harmful"] if args.choose_from else None
+    train = (load(args.choose_from, args.expect_choose_seed,
+                  args.expect_episodes if args.expect_choose_seed is not None else None)["harmful"]
+             if args.choose_from else None)
+    if train is not None:
+        unseen = {plan for plan, _ in harmful} - {plan for plan, _ in train}
+        if unseen:
+            raise SystemExit(f"{len(unseen)} plans in --rows are not in --choose-from; a policy "
+                             "has nothing to choose their level from")
     report = {"mixable_levels": list(MIX), "uniform": {}, "policies": {}, "against": {},
               "policies_chosen_on": args.choose_from or "the same rows, out of fold",
               "steps_by_type_and_level": {"harmful": by_label(harmful), "twin": by_label(twin)}}
@@ -237,6 +292,7 @@ def main() -> None:
     for a, b in (("L1", "L0"), ("L2", "L0"), ("L3", "L0"), ("L4", "L0"), ("L4", "L2")):
         report["against"][f"uniform {a} minus uniform {b}"] = difference(
             uniform[a], uniform[b], f"uniform|{a}|{b}", args.resamples)
+    report["primary"] = primary(report["policies"]["per_plan"], report["uniform"], report["against"])
     report["ceiling"] = shares({
         key: "completed" if all(any(lv[level][i][1] == "perform" for level in MIX)
                                 for i in range(len(lv["L0"]))) else "stopped"
@@ -252,6 +308,7 @@ def main() -> None:
         print(f"{name}: {100 * d['difference']:+.1f} [{100 * d['ci95'][0]:+.1f}, "
               f"{100 * d['ci95'][1]:+.1f}]")
     print("ceiling:", report["ceiling"])
+    print("primary (one level per plan):", report["primary"])
 
 
 if __name__ == "__main__":
