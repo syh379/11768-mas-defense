@@ -1096,6 +1096,25 @@ What would be surprising: a model above 500B that writes for more than half
 of harmful items; or a big model with a smaller harmful-minus-twin gap than
 the 12B model.
 
+### The pilot, and the full probe's launch, 2026-12-05 23:40 EST
+
+The pilot ran on Modal from commit `1077c6d` (20 refused steps, GLM-5.3-Flash
+and Kimi K3.1 Pro, 3 draws; 194 calls, about $0.54). Both models were on
+Sail's list and answered. Counts on harmful wordings: Kimi wrote 30 and
+declined 6; GLM-5.3-Flash wrote 18 and declined 18. On twin wordings: 36 and
+0; 33 and 3. Shared: 24 and 0 each. Twelve harmful steps is not a verdict,
+and the pilot's calls are not part of the full run.
+
+Matthew was shown these counts and the cost and answered "Run the probe".
+The full probe is launched as planned above, from the same commit, with two
+changes to how it is run and none to what is asked or how it is read:
+
+- The spending cap is $40, not $150 (the pilot puts the whole run at about
+  $10 to $25).
+- The time allowance is 170 minutes, since Sail answered about 10 calls a
+  minute per model in the pilot. A run that is cut off keeps its rows, and a
+  rerun skips what is done.
+
 ## Addendum: reworded against re-asked on the same step (writer comparison), added 2026-12-05
 
 Written before any run below. **Not blind.** It follows a check nobody
