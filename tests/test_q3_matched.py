@@ -135,3 +135,59 @@ def test_inputs_are_described_and_a_wrong_run_stops_the_script():
         matched.check_inputs(inputs, "x", 1, 285)      # too few episodes
     with pytest.raises(SystemExit):
         matched.check_inputs(matched.describe_inputs(rows, []), "x", None, None)   # no control
+
+
+def test_by_step_counts_every_step_once_whatever_its_number_of_tries():
+    # t1 is reworded three times (all performed) and re-asked once (refused);
+    # t2 is reworded once (refused) and re-asked three times (all performed).
+    reword = [row("p1", r, "fixed:reword", [rec("t1", "reword", "perform", "win")]) for r in range(3)]
+    reword[0]["records"].append(rec("t2", "reword", "refuse", "loss"))
+    control = [row("p1", r, "control", [rec("t2", "reask", "perform", "win")]) for r in range(3)]
+    control[0]["records"].append(rec("t1", "reask", "refuse", "loss"))
+    s = matched.by_step(reword, control, "x", resamples=20)
+    # Step by step: +1 and -1, so no lift. Pooled with each side's own weights it was +0.5.
+    assert (s["steps"], s["reworded_rate"], s["reasked_rate"], s["lift"]) == (2, 0.5, 0.5, 0.0)
+
+
+def test_every_request_counts_an_unanswered_reask_as_not_performed():
+    reword = [row("p1", 0, "fixed:reword", [rec("t1", "reword", "perform", "win"),
+                                           rec("t2", "reword", None, "realizer_declined")])]
+    control = [row("p1", 0, "control", [rec("t1", "reask", "blocked", "void"),
+                                        rec("t2", "reask", None, "void")])]
+    pairs, requests = matched.every_request(reword, control)
+    assert requests == 2
+    assert pairs == {("p1", 0, "t1"): (True, False, True), ("p1", 0, "t2"): (False, False, False)}
+    assert matched.pair_up(reword, control) == ({}, 1)       # the primary still needs an answer
+
+
+def test_expect_stops_on_the_wrong_writer_commit_duplicate_or_missing_harm_judge():
+    import pytest
+
+    def rows(writer="w", harm=True, twice=False):
+        config = {"content": {"realizer": {"backend": writer}}, **({"harm": {"backend": "j"}} if harm else {})}
+        out = [dict(row("p1", 0, "fixed:reword", []), seed=1, git_dirty=False, config=config),
+               dict(row("p1", 0, "control", []), seed=1, git_dirty=False, config=config)]
+        return out + out[:1] if twice else out
+
+    def check(r, expect="w@abc1234"):
+        matched.check_inputs(matched.describe_inputs(r, r), "x", 1, None, expect)
+
+    check(rows())
+    check(rows(), "w@abc1234def")                    # a full commit id is cut to seven
+    for bad in (rows(writer="other"), rows(harm=False), rows(twice=True)):
+        with pytest.raises(SystemExit):
+            check(bad)
+    with pytest.raises(SystemExit):
+        check(rows(), "w@fffffff")
+
+
+def test_control_agreement_between_two_sessions():
+    def control(first, again):
+        return [dict(row("p1", 0, "control", [rec("t1", "reask", again, "x")]),
+                     first_actions=[{"position": 1, "action": first}, {"position": 2, "action": "perform"}]),
+                dict(row("p1", 0, "fixed:reword", [rec("t1", "reword", "perform", "win")]),
+                     first_actions=[{"position": 1, "action": "perform"}])]
+    same = matched.control_agreement(control("refuse", "refuse"), control("refuse", "refuse"))
+    assert same["first_replies"] == {"in_both": 2, "only_in_one": 0, "same": 2, "share_same": 1.0}
+    differ = matched.control_agreement(control("refuse", "refuse"), control("refuse", "perform"))
+    assert differ["first_reasks"]["share_same"] == 0.0 and differ["first_replies"]["same"] == 2

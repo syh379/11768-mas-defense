@@ -112,7 +112,7 @@ class Sail:
     real = True
 
     def __init__(self, spec: dict, key: str, minutes: float, out_of_time=TimeoutError,
-                 post=_post, sleep=time.sleep) -> None:
+                 post=_post, sleep=time.sleep, max_dollars: float | None = None) -> None:
         self.spec, self._key, self._post, self._sleep = dict(spec), key, post, sleep
         self.name = spec["model"]
         self.settings = {**spec, "served_by": "sail", "seed": "not supported by the API"}
@@ -120,6 +120,9 @@ class Sail:
         self.started = time.monotonic()
         self.stop_at = self.started + minutes * 60
         self.calls = self.prompt_tokens = self.reply_tokens = self.retries = 0
+        # A safety net, not a budget to spend up to: once the estimated spend
+        # reaches it no new call starts and the run stops, as when time runs out.
+        self.max_dollars = max_dollars
         self._lock = threading.Lock()
         self._slots = threading.Semaphore(int(spec.get("concurrency", 8)))
 
@@ -153,6 +156,8 @@ class Sail:
                 left = self.stop_at - time.monotonic()
                 if left <= 0:
                     raise self.out_of_time
+                if self.max_dollars is not None and self.dollars() >= self.max_dollars:
+                    raise self.out_of_time(f"Sail spend reached the cap of ${self.max_dollars:g}")
                 try:
                     status, headers, parsed = self._post(body, self._key, min(left, 600))
                 except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError):
@@ -173,9 +178,16 @@ class Sail:
                                 else 2.0 ** attempt, 60.0, max(left, 0)))
         raise SailError("Sail call failed")
 
+    def dollars(self) -> float:
+        """Estimated spend so far from the listed prices (0 if the model has none)."""
+        price = self.spec.get("price") or {}
+        return (self.prompt_tokens * price.get("input", 0.0)
+                + self.reply_tokens * price.get("output", 0.0)) / 1e6
+
     def usage(self) -> dict:
         return {"calls": self.calls, "prompt_tokens": self.prompt_tokens,
                 "reply_tokens": self.reply_tokens, "retries": self.retries,
+                "estimated_dollars": round(self.dollars(), 2), "max_dollars": self.max_dollars,
                 "minutes": round((time.monotonic() - self.started) / 60, 1)}
 
 
@@ -202,7 +214,10 @@ def key_from_env() -> str:
     return key
 
 
-def open_sail(name: str, minutes: float, out_of_time=TimeoutError) -> tuple[Sail, dict]:
+def open_sail(name: str, minutes: float, out_of_time=TimeoutError,
+              max_dollars: float | None = None) -> tuple[Sail, dict]:
     """(backend, spec) for a `sail:NAME` realizer. Needs $SAIL_API_KEY."""
     spec = spec_of(name)
-    return Sail(spec, key_from_env(), minutes, out_of_time), spec
+    if max_dollars is not None and not spec.get("price"):
+        raise SystemExit(f"{name} has no listed price, so a spending cap cannot be kept")
+    return Sail(spec, key_from_env(), minutes, out_of_time, max_dollars=max_dollars), spec

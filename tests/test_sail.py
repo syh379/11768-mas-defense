@@ -81,6 +81,19 @@ def test_out_of_time_raises_the_run_stopping_error_without_calling():
     assert sent == []
 
 
+def test_the_spending_cap_stops_the_run_before_the_next_call():
+    class Stop(Exception):
+        pass
+    b, sent, _ = backend([(200, {}, OK)])
+    b.out_of_time, b.spec["price"] = Stop, {"input": 1e6, "output": 0.0}     # $7 a call
+    b.max_dollars = 10.0
+    b.complete([{"role": "user", "content": "x"}], 0)
+    b.complete([{"role": "user", "content": "x"}], 0)                        # $14 spent
+    with pytest.raises(Stop, match="cap"):
+        b.complete([{"role": "user", "content": "x"}], 0)
+    assert len(sent) == 2 and b.usage()["estimated_dollars"] == 14.0
+
+
 def test_every_listed_model_names_a_public_checkpoint_and_passes_the_open_check():
     models = json.loads(sail.CONFIG.read_text())
     assert models

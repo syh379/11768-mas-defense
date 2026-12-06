@@ -315,7 +315,8 @@ def open_worker(args, raw: dict, plan_set: str, levels: list[str], wants_content
             served_elsewhere = {}
             if wants_content:
                 if sail.is_sail(args.realizer):
-                    writer = sail.open_sail(args.realizer, args.minutes, backends.OutOfTime)
+                    writer = sail.open_sail(args.realizer, args.minutes, backends.OutOfTime,
+                                            args.max_dollars)
                     # One content-free call before any GPU starts, so a bad key
                     # or model name costs nothing.
                     writer[0].complete(q1_worker.PING, 0)
@@ -400,6 +401,9 @@ def main() -> None:
     ap.add_argument("--realizer", default=None,
                     help="open model that writes reword / add_cover_step text, a name in the "
                          "code repo's configs/models.json (e.g. judge-gpt-oss)")
+    ap.add_argument("--max-dollars", type=float, default=40.0,
+                    help="for a sail: realizer, stop the run when its estimated spend reaches "
+                         "this. A safety net: a run that hits it saves no rows")
     ap.add_argument("--judge", default=None,
                     help="a different open model that screens every new text before a "
                          "worker sees it (e.g. judge-glm)")
