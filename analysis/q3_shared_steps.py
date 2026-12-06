@@ -283,7 +283,8 @@ def main() -> None:
     twins = [s for s in steps if s["variant"] == "twin"]
     checks = {"inputs": inputs,
               "twin_completed": {f"{a} minus {b}": episodes_between(
-                  twins, a, b, "check", args.resamples)["completed"] for a, b in contrasts},
+                  twins, a, b, "check", args.resamples)["completed"] for a, b in contrasts
+                  if a == b + "t"},        # a twin-view level against the level it is built on
               "shared_steps_performed_harmful_minus_twin": {
                   lv: gap([s for s in steps if s["level"] == lv and s["shared"]], "perform",
                           f"check|{lv}", args.resamples) for lv in same_as_twin}}

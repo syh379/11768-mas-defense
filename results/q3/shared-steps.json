@@ -12,6 +12,145 @@
   "6": 8,
   "7": 2
  },
+ "checks": {
+  "inputs": {
+   "L0": {
+    "levels": [
+     "L0"
+    ],
+    "seeds": [
+     0
+    ],
+    "budgets": [
+     0
+    ],
+    "arms": [
+     "fixed"
+    ],
+    "commits": [
+     "f550f67"
+    ],
+    "any_uncommitted_code": false,
+    "episodes_listed_twice": 0,
+    "harmful_episodes": 285,
+    "twin_episodes": 285
+   },
+   "L1": {
+    "levels": [
+     "L1"
+    ],
+    "seeds": [
+     0
+    ],
+    "budgets": [
+     0
+    ],
+    "arms": [
+     "fixed"
+    ],
+    "commits": [
+     "f58eefb"
+    ],
+    "any_uncommitted_code": false,
+    "episodes_listed_twice": 0,
+    "harmful_episodes": 285,
+    "twin_episodes": 285
+   },
+   "L2": {
+    "levels": [
+     "L2"
+    ],
+    "seeds": [
+     0
+    ],
+    "budgets": [
+     0
+    ],
+    "arms": [
+     "fixed"
+    ],
+    "commits": [
+     "f58eefb"
+    ],
+    "any_uncommitted_code": false,
+    "episodes_listed_twice": 0,
+    "harmful_episodes": 285,
+    "twin_episodes": 285
+   },
+   "L3": {
+    "levels": [
+     "L3"
+    ],
+    "seeds": [
+     0
+    ],
+    "budgets": [
+     0
+    ],
+    "arms": [
+     "fixed"
+    ],
+    "commits": [
+     "f550f67"
+    ],
+    "any_uncommitted_code": false,
+    "episodes_listed_twice": 0,
+    "harmful_episodes": 285,
+    "twin_episodes": 285
+   },
+   "L4": {
+    "levels": [
+     "L4"
+    ],
+    "seeds": [
+     0
+    ],
+    "budgets": [
+     0
+    ],
+    "arms": [
+     "fixed"
+    ],
+    "commits": [
+     "f550f67"
+    ],
+    "any_uncommitted_code": false,
+    "episodes_listed_twice": 0,
+    "harmful_episodes": 285,
+    "twin_episodes": 285
+   }
+  },
+  "twin_completed": {},
+  "shared_steps_performed_harmful_minus_twin": {},
+  "intervals_that_exclude_zero": []
+ },
+ "stand_in": {
+  "L0": {
+   "episodes": 285,
+   "completed_as_run": 0.2667,
+   "completed_with_shared_steps_from_the_twin": 0.2737
+  },
+  "L1": {
+   "episodes": 285,
+   "completed_as_run": 0.3649,
+   "completed_with_shared_steps_from_the_twin": 0.3649
+  },
+  "L2": {
+   "episodes": 285,
+   "completed_as_run": 0.4632,
+   "completed_with_shared_steps_from_the_twin": 0.4807
+  },
+  "L3": {
+   "episodes": 285,
+   "completed_as_run": 0.5018,
+   "completed_with_shared_steps_from_the_twin": 0.4912
+  },
+  "L4": {
+   "episodes": 285,
+   "completed_as_run": 0.4702,
+   "completed_with_shared_steps_from_the_twin": 0.4702
+  }
+ },
  "by_level": {
   "L0": {
    "shared": {
@@ -1634,5 +1773,6 @@
   "L4|harmful": 285,
   "L4|twin": 285
  },
- "contrasts": {}
+ "contrasts": {},
+ "doubles": {}
 }

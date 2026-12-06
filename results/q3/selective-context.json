@@ -486,5 +486,14 @@
    }
   }
  },
+ "primary": {
+  "per_plan_completed": 0.5368,
+  "uniform_completed": {
+   "L2": 0.4632,
+   "L4": 0.4702
+  },
+  "better_fixed_level": "L4",
+  "reading": "gain"
+ },
  "ceiling": 0.6667
 }

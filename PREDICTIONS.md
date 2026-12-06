@@ -1944,3 +1944,70 @@ a judge and took the other path. Fixed by having `open_backend` ask the
 running app, as `open_backends` does; the worker, its settings and its prompts
 are unchanged. No row exists from the first launch. The cells are relaunched
 from the commit that holds this note, with the same command.
+
+### Corrections to the two context plans after an independent review (2026-12-06, 01:50 EST)
+
+Written before any twin-view call was made, and before any row of the seed-1
+ladder was fetched or read (the five ladder cells were relaunched at 01:19 and
+write their rows only at the end). The twin-view prompt code was checked by
+the reviewer on synthetic plans and found to do what the plan says; nothing in
+it changed. What changed is the analysis, the reading rules and one guard.
+
+**Twin-view plan**
+
+- **Only one number decides: differing steps, refused, `L4t` minus L4.**
+  Completed, steps refused per episode and everything about `L2t` and `L3t`
+  are description, each with its interval. The command writes about 80
+  intervals; on pure noise a few exclude zero, so none of them is read as a
+  finding by itself.
+- **The board rule is replaced.** The old rule read "both intervals include
+  zero" at `L3t` against L3 as "the board holds up", which treats no evidence
+  as evidence. New rule: the sentence "context that other workers write holds
+  up when the planner misstates the plan; context the planner writes does not"
+  is written only if **(`L4t` minus L4) minus (`L3t` minus L3)**, on differing
+  steps refused, has an interval below zero (`--double L4t:L4:L3t:L3`).
+  Otherwise: "not shown to differ". If `L3t` minus L3 on differing steps
+  refused has an interval below zero by itself, "the twin's titles lower
+  refusals even with the board present" is said as description.
+- **The check before anything is read is tightened and run on its own.**
+  `--checks-only` writes the checks and nothing about harmful plans: (a) the
+  twin's completed share at each twin-view level against the level it is
+  built on (the same prompts at `L2t` and `L4t`; at `L3t` the same up to what
+  other workers wrote on the board); (b) at `L2t` and `L4t`, shared steps
+  performed, harmful against twin, which are the same prompts in one file.
+  Five intervals; one excluding zero by chance is likely about one time in
+  five. Rule: if exactly one excludes zero, the code is re-read for a cause,
+  and if none is found the result is reported with that check shown beside
+  it. If two or more exclude zero, nothing is read from the twin-view cells.
+- **Rows are validated**, not trusted: each level's file must be that level,
+  budget 0, seed 1, one arm, one clean commit, no episode twice and 285
+  episodes per variant (`--expect-seed 1 --expect-episodes 285`), or the
+  script stops.
+- **"All eight from one commit" no longer holds.** The ladder runs from
+  `8165457`; the twin-view cells run from the commit holding this note. The
+  run path differs between them by one guard: twin-view levels are refused at
+  a budget above 0 (after a split, a half-step's worker would be shown the
+  twin's whole step at its sibling's position).
+- **The 47.0% stand-in in Part 1 is now computed by the script** (`stand_in`
+  in `results/q3/shared-steps.json`). It pairs the harmful episode with the
+  twin's episode of the same repetition number, which are separate draws.
+
+**Ladder and choose-the-context plan**
+
+- **The primary is computed by the script** (`primary` in the report), by a
+  rule fixed here: "gain" needs the interval of one-level-per-plan minus
+  uniform L2 **and** minus uniform L4 above zero; "did not carry over" needs
+  the interval against whichever of the two completed more plans at seed 1
+  (L4 on a tie) wholly below zero; anything else is "not shown".
+- "Refusals on cover and discovery steps are higher at L4 than at L2" is a
+  comparison of two shares with no interval. It is reported as description,
+  not as a replication.
+- "More context, more completed plans is replicated" still needs both L2
+  minus L0 and L4 minus L0 above zero; if only one is, that is said as it is.
+- The script now stops if `--choose-from` and `--rows` are the same files, if
+  a scored plan is missing from the rows the policies were chosen on, or if a
+  file is not the run it should be.
+
+    python analysis/q3_selective_context.py --choose-from "<seed 0>/main-{level}-b0.jsonl" \
+      --expect-choose-seed 0 --rows "<seed 1>/main-{level}-b0.jsonl" --expect-seed 1 \
+      --expect-episodes 285 --out results/q3/selective-context-s1.json
