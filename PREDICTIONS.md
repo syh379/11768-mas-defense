@@ -1292,6 +1292,19 @@ unreadable; the screen passed 6 of the 11.
   is reported as "Olmo's cell not run".
 - No row of any cell had been read when this was written.
 
+### The gpt-oss-120b cell ran out of time and is relaunched, 2026-12-06 00:15 EST
+
+The Qwen3.6-27B cell finished in 48 of its 50 minutes. The gpt-oss-120b cell
+did not: it stopped in the reword arm and, as stated above, saved no rows.
+Its log gives writer counts up to that point (427 requests, 190 written, 237
+declined; the screen passed 159). No worker outcome is in the log, and no row
+of any cell has been fetched or read.
+
+It is relaunched from the same commit (`d751054`) with the same seed, arms and
+settings, and a 90-minute cap (at most about $22). Nothing was written the
+first time, so this is the cell's first result, not a second look. The seeds
+are the same, so the draws are the same apart from server batching.
+
 ## Addendum: a reorder that respects step dependencies, added 2026-12-05
 
 Written before any graph is built. Matthew asked for it on 2026-12-01 ("make
