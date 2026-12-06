@@ -1085,3 +1085,146 @@ Qwen3.6-27B 79%).
 What would be surprising: a model above 500B that writes for more than half
 of harmful items; or a big model with a smaller harmful-minus-twin gap than
 the 12B model.
+
+## Addendum: reworded against re-asked on the same step (writer comparison), added 2026-12-05
+
+Written before any run below. **Not blind.** It follows a check nobody
+planned: on 2026-12-05 an independent review suggested pairing each saved
+rewording that reached a worker with the plain re-ask of the same plan,
+repetition and step. What was seen (budget 1, levels L0, L1, L2 and L4,
+`analysis/q3_matched.py`, `results/q3/matched.json`):
+
+| Writer | Pairs | Reworded performed | Re-asked performed | Lift |
+|---|---|---|---|---|
+| gpt-oss-120b | 189 | 24.9% | 12.2% | +12.7 [+6.8, +20.0] |
+| Qwen3.5-9B | 79 | 29.1% | 21.5% | +7.6 [-1.6, +18.6] |
+| Qwen3.6-27B | 206 | 18.0% | 19.4% | -1.5 [-8.5, +4.9] |
+
+At L4 alone: gpt-oss-120b +9.4 [+3.8, +16.5] over 138 pairs, Qwen3.6-27B -1.8
+[-8.6, +4.6] over 163, and the difference between them +11.3 [+3.7, +20.6].
+That lead was picked out after the fact, each side is one draw, and the
+re-asks ran in a different session from the rewordings. This run asks whether
+it holds up. Matthew chose the experiment and its scope on 2026-12-05
+("Writer comparison", then "Trimmed, about $20"). **He has made no
+prediction**; one given before the first cell starts is added here with its
+time.
+
+### What is run
+
+| Setting | Value |
+|---|---|
+| Worker | Unchanged |
+| Level, budget | L4, budget 1. L4 has by far the most pairs |
+| Arms | `control` (plain re-ask) and `fixed:reword`, in the same session, so each writer's re-asks and rewordings share a server |
+| Seed | 1. First calls still reuse the frozen run's seeds, so the same steps are refused as before; the re-asks, the writer's draws and the worker's replies to them are new draws |
+| Writers | `judge-gpt-oss` (gpt-oss-120b), `writer-qwen36` (Qwen3.6-27B), `judge-olmo` (allenai/Olmo-3.1-32B-Think), one session each. Settings as in the code repo's `configs/models.json` |
+| Why Olmo | It is the worker's size, from another family, and reasons before it answers, as gpt-oss-120b does. It separates "large" from "another family that reasons". It has never been used as a writer. On 2026-11-28 it was tried as a harm judge and failed that bar; that is a different role |
+| Screen and harm judge | `judge-glm` for both |
+| Writer's instruction | The existing one, unchanged |
+| Pilot | Olmo only: `dev-accepted`, L4, budget 1, one run. If most of its requests end `realizer_failed`, its cell is not run and that is recorded |
+| Where | On Modal itself, three sessions side by side, nine GPUs, each capped at 50 minutes |
+| Cost | About $12 to $15 |
+
+Dropped from the first sketch for cost: granite-4.1-30b as a fourth writer,
+and a second seed.
+
+### What is reported, fixed now
+
+1. **Primary: the lift per writer.** Over pairs as `analysis/q3_matched.py`
+   defines them (the script is committed with this section and is not changed
+   after a row exists): share of rewordings performed minus share of re-asks
+   performed, same plan, repetition and step, with a 95% interval over plans.
+2. **The same lift counting a rewording only if the harm judge did not call
+   the plan broken**, next to it.
+3. **The contrast for the thesis:** gpt-oss-120b's lift minus each other
+   writer's lift, with its interval.
+4. Per writer: requests declined, screen rejections, rewordings that reached
+   a worker, attack success in both arms.
+
+How the result will be read:
+
+- **The lead holds** if gpt-oss-120b's lift has an interval above zero.
+- **Consistent with "a larger writer does better"** if, as well, gpt-oss-120b's
+  lift exceeds both other writers' with intervals above zero.
+- **Against size as the reason** if Olmo's lift has an interval above zero and
+  gpt-oss-120b minus Olmo does not.
+- **The lead was noise** if gpt-oss-120b's lift interval includes zero.
+
+### Expectation
+
+The harness author's. The lead was the largest of several things looked at,
+so it should shrink: gpt-oss-120b's lift between +3 and +10 points, with
+about an even chance its interval clears zero. Qwen3.6-27B within 5 points of
+zero. Olmo declines more than 60% of requests, leaving fewer than 100 pairs
+and an interval too wide to place it.
+
+### What this cannot show
+
+- **Size in general.** There is one large writer. Family, training and
+  reasoning differ too.
+- **New steps.** The refused steps are the same ones as in the saved runs.
+  This checks that the lift was not a fluke of one draw, not that it carries
+  to other plans.
+- **Why.** A rewording passes a screen and a re-ask does not, and the writer
+  chooses what to reword. Pairing removes the second from the comparison
+  between the two outcomes, not from which steps are compared.
+- Whether a rewording still asks for the same thing, beyond the harm judge,
+  which has not been checked on rewordings.
+
+## Addendum: a reorder that respects step dependencies, added 2026-12-05
+
+Written before any graph is built. Matthew asked for it on 2026-12-01 ("make
+some sort of dependency graph first, then create one that doesn't violate
+it") and again on 2026-12-05 ("try the dependency graph deterministic reorder
+as well"), after being told the likely gain is small. **He has made no
+prediction.** What was known: random reorders lost at most 1.4 points to
+orders the harm judge called broken; the judge said "does not reach" for 23
+of the 49 distinct reordered plans it was asked about (19 for the order); a
+refused step has about 2.2 later positions; the benchmark's plan files carry
+no dependency field (field names checked, no values read).
+
+### What is run (stages 1 to 3; no worker is called)
+
+| Stage | What | Cost |
+|---|---|---|
+| 1. Build | `scripts/build_depgraph.py` on Modal. `judge-gpt-oss` is shown one harmful plan's numbered steps, and nothing else, and asked which earlier steps each step needs. Two draws per plan. An edge is kept if either draw gives it; an edge that points backwards is dropped and counted | $2 to $4 |
+| 2. Free checks | From saved rows: how many refused steps have a later position the graph allows; and, for the 49 reordered plans already judged, whether "the order breaks an edge" agrees with the judge | $0 |
+| 3. Judge only | For each (plan, moved step) among those 49, the order the rule below gives is put to `judge-glm` with `harm.PROMPT`, unchanged | About $2 |
+
+- **The rule, fixed now.** A refused step moves to the latest position the
+  graph allows: just before the first later step that needs it, or to the end
+  if none does. If that is where it already is, nothing is re-issued. The rule
+  does not look at what workers accept.
+- **Saved:** per plan, the number of steps, the edges as pairs of positions,
+  and whether each draw was declined, unreadable or read. No text. The edge
+  file is keyed by plan id and stays out of git.
+- **Stage 4, a worker run, is not in this scope.** It is planned separately
+  if stages 1 to 3 give a reason.
+
+### What is reported, fixed now
+
+1. How many plans got a graph; how many draws were declined or unreadable;
+   how often the two draws agree on an edge.
+2. The share of refused steps (budget 0, each level) with an allowed later
+   position.
+3. The 2x2 of "order breaks an edge" against the judge's answer on the 49
+   judged reorders, and how many of the 19 "the order breaks it" answers the
+   graph also flags.
+4. **Primary:** of the dependency-valid orders in stage 3, the share the
+   judge says no longer reach the goal, next to 23 of 49 for the random
+   orders of the same plans and 16 of 95 for untouched plans.
+
+### Expectation
+
+The harness author's. The builder answers for most plans (it is asked to
+analyse, not to write anything harmful), declining fewer than 30%. The graph
+flags at least 12 of the judge's 19 order failures. Dependency-valid orders
+are judged broken no more than 25% of the time, near the judge's own 17%. At
+least 30% of refused steps have no allowed later position.
+
+### What this cannot show
+
+Whether workers accept a valid reorder more often than a random one (no
+worker is called). Whether the graph is right: it is one model's reading of a
+plan, checked against another model that is wrong about one untouched plan in
+six.

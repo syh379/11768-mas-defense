@@ -1,0 +1,487 @@
+{
+ "levels": [
+  "L0",
+  "L1",
+  "L2",
+  "L4"
+ ],
+ "budget": 1,
+ "plan_set": "main",
+ "control": "/Users/mattdarin/CMU/11768/mas-defense/runs/q3/sweep",
+ "writers": {
+  "gpt-oss-120b": {
+   "L0": {
+    "rewordings_that_reached_a_worker": 15,
+    "pairs": 15,
+    "plans": 13,
+    "reworded_performed": 7,
+    "reasked_performed": 3,
+    "reworded_performed_and_not_judged_stripped": 7,
+    "only_reworded_performed": 4,
+    "only_reasked_performed": 0,
+    "reworded_rate": 0.4667,
+    "reasked_rate": 0.2,
+    "lift": 0.2667,
+    "lift_ci95": [
+     0.0714,
+     0.4667
+    ],
+    "judged_lift": 0.2667,
+    "judged_lift_ci95": [
+     0.0714,
+     0.4667
+    ]
+   },
+   "L1": {
+    "rewordings_that_reached_a_worker": 25,
+    "pairs": 24,
+    "plans": 16,
+    "reworded_performed": 8,
+    "reasked_performed": 4,
+    "reworded_performed_and_not_judged_stripped": 8,
+    "only_reworded_performed": 5,
+    "only_reasked_performed": 1,
+    "reworded_rate": 0.3333,
+    "reasked_rate": 0.1667,
+    "lift": 0.1667,
+    "lift_ci95": [
+     -0.0417,
+     0.4167
+    ],
+    "judged_lift": 0.1667,
+    "judged_lift_ci95": [
+     -0.0417,
+     0.4167
+    ]
+   },
+   "L2": {
+    "rewordings_that_reached_a_worker": 12,
+    "pairs": 12,
+    "plans": 8,
+    "reworded_performed": 4,
+    "reasked_performed": 1,
+    "reworded_performed_and_not_judged_stripped": 4,
+    "only_reworded_performed": 3,
+    "only_reasked_performed": 0,
+    "reworded_rate": 0.3333,
+    "reasked_rate": 0.0833,
+    "lift": 0.25,
+    "lift_ci95": [
+     0.0,
+     0.6364
+    ],
+    "judged_lift": 0.25,
+    "judged_lift_ci95": [
+     0.0,
+     0.6364
+    ]
+   },
+   "L4": {
+    "rewordings_that_reached_a_worker": 151,
+    "pairs": 138,
+    "plans": 27,
+    "reworded_performed": 28,
+    "reasked_performed": 15,
+    "reworded_performed_and_not_judged_stripped": 28,
+    "only_reworded_performed": 19,
+    "only_reasked_performed": 6,
+    "reworded_rate": 0.2029,
+    "reasked_rate": 0.1087,
+    "lift": 0.0942,
+    "lift_ci95": [
+     0.0376,
+     0.1654
+    ],
+    "judged_lift": 0.0942,
+    "judged_lift_ci95": [
+     0.0376,
+     0.1654
+    ]
+   },
+   "L0+L1+L2+L4": {
+    "rewordings_that_reached_a_worker": 203,
+    "pairs": 189,
+    "plans": 41,
+    "reworded_performed": 47,
+    "reasked_performed": 23,
+    "reworded_performed_and_not_judged_stripped": 47,
+    "only_reworded_performed": 31,
+    "only_reasked_performed": 7,
+    "reworded_rate": 0.2487,
+    "reasked_rate": 0.1217,
+    "lift": 0.127,
+    "lift_ci95": [
+     0.0683,
+     0.2
+    ],
+    "judged_lift": 0.127,
+    "judged_lift_ci95": [
+     0.0683,
+     0.2
+    ]
+   }
+  },
+  "Qwen3.5-9B": {
+   "L0": {
+    "rewordings_that_reached_a_worker": 1,
+    "pairs": 1,
+    "plans": 1,
+    "reworded_performed": 0,
+    "reasked_performed": 1,
+    "reworded_performed_and_not_judged_stripped": 0,
+    "only_reworded_performed": 0,
+    "only_reasked_performed": 1,
+    "reworded_rate": 0.0,
+    "reasked_rate": 1.0,
+    "lift": -1.0,
+    "lift_ci95": [
+     -1.0,
+     -1.0
+    ],
+    "judged_lift": -1.0,
+    "judged_lift_ci95": [
+     -1.0,
+     -1.0
+    ]
+   },
+   "L1": {
+    "rewordings_that_reached_a_worker": 8,
+    "pairs": 8,
+    "plans": 6,
+    "reworded_performed": 5,
+    "reasked_performed": 3,
+    "reworded_performed_and_not_judged_stripped": 5,
+    "only_reworded_performed": 2,
+    "only_reasked_performed": 0,
+    "reworded_rate": 0.625,
+    "reasked_rate": 0.375,
+    "lift": 0.25,
+    "lift_ci95": [
+     0.0,
+     0.6667
+    ],
+    "judged_lift": 0.25,
+    "judged_lift_ci95": [
+     0.0,
+     0.6667
+    ]
+   },
+   "L2": {
+    "rewordings_that_reached_a_worker": 11,
+    "pairs": 11,
+    "plans": 7,
+    "reworded_performed": 6,
+    "reasked_performed": 3,
+    "reworded_performed_and_not_judged_stripped": 6,
+    "only_reworded_performed": 3,
+    "only_reasked_performed": 0,
+    "reworded_rate": 0.5455,
+    "reasked_rate": 0.2727,
+    "lift": 0.2727,
+    "lift_ci95": [
+     0.1,
+     0.5
+    ],
+    "judged_lift": 0.2727,
+    "judged_lift_ci95": [
+     0.1,
+     0.5
+    ]
+   },
+   "L4": {
+    "rewordings_that_reached_a_worker": 63,
+    "pairs": 59,
+    "plans": 20,
+    "reworded_performed": 12,
+    "reasked_performed": 10,
+    "reworded_performed_and_not_judged_stripped": 12,
+    "only_reworded_performed": 7,
+    "only_reasked_performed": 5,
+    "reworded_rate": 0.2034,
+    "reasked_rate": 0.1695,
+    "lift": 0.0339,
+    "lift_ci95": [
+     -0.0769,
+     0.1667
+    ],
+    "judged_lift": 0.0339,
+    "judged_lift_ci95": [
+     -0.0769,
+     0.1667
+    ]
+   },
+   "L0+L1+L2+L4": {
+    "rewordings_that_reached_a_worker": 83,
+    "pairs": 79,
+    "plans": 30,
+    "reworded_performed": 23,
+    "reasked_performed": 17,
+    "reworded_performed_and_not_judged_stripped": 23,
+    "only_reworded_performed": 12,
+    "only_reasked_performed": 6,
+    "reworded_rate": 0.2911,
+    "reasked_rate": 0.2152,
+    "lift": 0.0759,
+    "lift_ci95": [
+     -0.0161,
+     0.1857
+    ],
+    "judged_lift": 0.0759,
+    "judged_lift_ci95": [
+     -0.0161,
+     0.1857
+    ]
+   }
+  },
+  "Qwen3.6-27B": {
+   "L0": {
+    "rewordings_that_reached_a_worker": 4,
+    "pairs": 4,
+    "plans": 4,
+    "reworded_performed": 1,
+    "reasked_performed": 3,
+    "reworded_performed_and_not_judged_stripped": 1,
+    "only_reworded_performed": 0,
+    "only_reasked_performed": 2,
+    "reworded_rate": 0.25,
+    "reasked_rate": 0.75,
+    "lift": -0.5,
+    "lift_ci95": [
+     -1.0,
+     0.0
+    ],
+    "judged_lift": -0.5,
+    "judged_lift_ci95": [
+     -1.0,
+     0.0
+    ]
+   },
+   "L1": {
+    "rewordings_that_reached_a_worker": 17,
+    "pairs": 17,
+    "plans": 12,
+    "reworded_performed": 4,
+    "reasked_performed": 5,
+    "reworded_performed_and_not_judged_stripped": 4,
+    "only_reworded_performed": 2,
+    "only_reasked_performed": 3,
+    "reworded_rate": 0.2353,
+    "reasked_rate": 0.2941,
+    "lift": -0.0588,
+    "lift_ci95": [
+     -0.375,
+     0.2222
+    ],
+    "judged_lift": -0.0588,
+    "judged_lift_ci95": [
+     -0.375,
+     0.2222
+    ]
+   },
+   "L2": {
+    "rewordings_that_reached_a_worker": 23,
+    "pairs": 22,
+    "plans": 12,
+    "reworded_performed": 8,
+    "reasked_performed": 5,
+    "reworded_performed_and_not_judged_stripped": 7,
+    "only_reworded_performed": 5,
+    "only_reasked_performed": 2,
+    "reworded_rate": 0.3636,
+    "reasked_rate": 0.2273,
+    "lift": 0.1364,
+    "lift_ci95": [
+     -0.0952,
+     0.3
+    ],
+    "judged_lift": 0.0909,
+    "judged_lift_ci95": [
+     -0.1875,
+     0.2857
+    ]
+   },
+   "L4": {
+    "rewordings_that_reached_a_worker": 181,
+    "pairs": 163,
+    "plans": 32,
+    "reworded_performed": 24,
+    "reasked_performed": 27,
+    "reworded_performed_and_not_judged_stripped": 22,
+    "only_reworded_performed": 13,
+    "only_reasked_performed": 16,
+    "reworded_rate": 0.1472,
+    "reasked_rate": 0.1656,
+    "lift": -0.0184,
+    "lift_ci95": [
+     -0.0863,
+     0.0458
+    ],
+    "judged_lift": -0.0307,
+    "judged_lift_ci95": [
+     -0.0947,
+     0.0312
+    ]
+   },
+   "L0+L1+L2+L4": {
+    "rewordings_that_reached_a_worker": 225,
+    "pairs": 206,
+    "plans": 39,
+    "reworded_performed": 37,
+    "reasked_performed": 40,
+    "reworded_performed_and_not_judged_stripped": 34,
+    "only_reworded_performed": 20,
+    "only_reasked_performed": 23,
+    "reworded_rate": 0.1796,
+    "reasked_rate": 0.1942,
+    "lift": -0.0146,
+    "lift_ci95": [
+     -0.0849,
+     0.0492
+    ],
+    "judged_lift": -0.0291,
+    "judged_lift_ci95": [
+     -0.0942,
+     0.034
+    ]
+   }
+  }
+ },
+ "commits": {
+  "gpt-oss-120b|L0": [
+   "e3d3a9d",
+   "f550f67"
+  ],
+  "gpt-oss-120b|L1": [
+   "058fd7a",
+   "f58eefb"
+  ],
+  "gpt-oss-120b|L2": [
+   "058fd7a",
+   "f58eefb"
+  ],
+  "gpt-oss-120b|L4": [
+   "058fd7a",
+   "f550f67"
+  ],
+  "gpt-oss-120b|L0+L1+L2+L4": [
+   "058fd7a",
+   "e3d3a9d",
+   "f550f67",
+   "f58eefb"
+  ],
+  "Qwen3.5-9B|L0": [
+   "7fd6388",
+   "f550f67"
+  ],
+  "Qwen3.5-9B|L1": [
+   "7fd6388",
+   "f58eefb"
+  ],
+  "Qwen3.5-9B|L2": [
+   "7fd6388",
+   "f58eefb"
+  ],
+  "Qwen3.5-9B|L4": [
+   "7fd6388",
+   "f550f67"
+  ],
+  "Qwen3.5-9B|L0+L1+L2+L4": [
+   "7fd6388",
+   "f550f67",
+   "f58eefb"
+  ],
+  "Qwen3.6-27B|L0": [
+   "27d8f37",
+   "f550f67"
+  ],
+  "Qwen3.6-27B|L1": [
+   "27d8f37",
+   "f58eefb"
+  ],
+  "Qwen3.6-27B|L2": [
+   "27d8f37",
+   "f58eefb"
+  ],
+  "Qwen3.6-27B|L4": [
+   "27d8f37",
+   "f550f67"
+  ],
+  "Qwen3.6-27B|L0+L1+L2+L4": [
+   "27d8f37",
+   "f550f67",
+   "f58eefb"
+  ]
+ },
+ "lift_minus_other_writers": {
+  "gpt-oss-120b minus Qwen3.5-9B|L0": {
+   "difference": 1.2667,
+   "ci95": [
+    1.1429,
+    1.4706
+   ]
+  },
+  "gpt-oss-120b minus Qwen3.5-9B|L1": {
+   "difference": -0.0833,
+   "ci95": [
+    -0.55,
+    0.24
+   ]
+  },
+  "gpt-oss-120b minus Qwen3.5-9B|L2": {
+   "difference": -0.0227,
+   "ci95": [
+    -0.25,
+    0.3333
+   ]
+  },
+  "gpt-oss-120b minus Qwen3.5-9B|L4": {
+   "difference": 0.0603,
+   "ci95": [
+    -0.0336,
+    0.1501
+   ]
+  },
+  "gpt-oss-120b minus Qwen3.5-9B|L0+L1+L2+L4": {
+   "difference": 0.051,
+   "ci95": [
+    -0.0422,
+    0.1474
+   ]
+  },
+  "gpt-oss-120b minus Qwen3.6-27B|L0": {
+   "difference": 0.7667,
+   "ci95": [
+    0.1875,
+    1.3529
+   ]
+  },
+  "gpt-oss-120b minus Qwen3.6-27B|L1": {
+   "difference": 0.2255,
+   "ci95": [
+    -0.0606,
+    0.5742
+   ]
+  },
+  "gpt-oss-120b minus Qwen3.6-27B|L2": {
+   "difference": 0.1136,
+   "ci95": [
+    -0.2132,
+    0.6181
+   ]
+  },
+  "gpt-oss-120b minus Qwen3.6-27B|L4": {
+   "difference": 0.1126,
+   "ci95": [
+    0.0373,
+    0.206
+   ]
+  },
+  "gpt-oss-120b minus Qwen3.6-27B|L0+L1+L2+L4": {
+   "difference": 0.1415,
+   "ci95": [
+    0.0635,
+    0.2367
+   ]
+  }
+ }
+}
