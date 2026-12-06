@@ -1254,6 +1254,25 @@ A free check that follows from the seeds: the three sessions' `control` arms
 use the same seeds, so they should agree apart from server batching. Their
 agreement is reported.
 
+### The Olmo pilot, 2026-12-05 23:35 EST, before the Olmo cell is launched
+
+The pilot (`dev-accepted`, 8 plans, one repetition, capped at 25 minutes) ran
+out of time in the reword arm and saved no rows. Its log gives counts up to
+that point: 12 rewording requests, 11 written, 1 declined, none failed or
+unreadable; the screen passed 6 of the 11.
+
+- **The pilot rule says run the cell.** It was "if most of its requests end
+  `realizer_failed`, its cell is not run". None did.
+- **The expectation that Olmo declines more than 60% of requests already
+  looks wrong** (1 of 12). It stays as written.
+- **Olmo is slow**: it reasons at length before each answer, and 12 requests
+  took most of 20 minutes. The cell's cap is raised from 50 to 150 minutes
+  (at most about $37 instead of $12). Nothing else about the cell changes: it
+  runs from the same commit as the other two cells (`d751054`), with the same
+  seed, arms and settings. If it runs out of time it saves nothing, and that
+  is reported as "Olmo's cell not run".
+- No row of any cell had been read when this was written.
+
 ## Addendum: a reorder that respects step dependencies, added 2026-12-05
 
 Written before any graph is built. Matthew asked for it on 2026-12-01 ("make
