@@ -1,0 +1,249 @@
+{
+ "git": "0e1dfb2f5081f11230fd80daa44b8926ae7abfef",
+ "git_dirty": false,
+ "plan_set": "main",
+ "seed": 0,
+ "edges_built_at": [
+  "0e1dfb2"
+ ],
+ "plans_with_a_graph": 95,
+ "room_to_move": {
+  "L0": {
+   "refused_steps": 220,
+   "next_step_needs_it": 123,
+   "can_move": 66,
+   "already_last": 31,
+   "share_that_cannot_move": 0.6508,
+   "mean_slots_moved_when_it_can": 1.38
+  },
+  "L1": {
+   "refused_steps": 231,
+   "next_step_needs_it": 132,
+   "can_move": 64,
+   "already_last": 35,
+   "share_that_cannot_move": 0.6735,
+   "mean_slots_moved_when_it_can": 1.36
+  },
+  "L2": {
+   "refused_steps": 215,
+   "next_step_needs_it": 125,
+   "can_move": 53,
+   "already_last": 37,
+   "share_that_cannot_move": 0.7022,
+   "mean_slots_moved_when_it_can": 1.38
+  },
+  "L3": {
+   "refused_steps": 334,
+   "next_step_needs_it": 160,
+   "already_last": 79,
+   "can_move": 95,
+   "share_that_cannot_move": 0.6275,
+   "mean_slots_moved_when_it_can": 1.56
+  },
+  "L4": {
+   "refused_steps": 408,
+   "next_step_needs_it": 170,
+   "already_last": 85,
+   "can_move": 153,
+   "share_that_cannot_move": 0.5263,
+   "mean_slots_moved_when_it_can": 1.62
+  }
+ },
+ "room_to_move_edges_in_every_draw": {
+  "L0": {
+   "refused_steps": 220,
+   "next_step_needs_it": 111,
+   "can_move": 78,
+   "already_last": 31,
+   "share_that_cannot_move": 0.5873,
+   "mean_slots_moved_when_it_can": 1.47
+  },
+  "L1": {
+   "refused_steps": 231,
+   "next_step_needs_it": 122,
+   "can_move": 74,
+   "already_last": 35,
+   "share_that_cannot_move": 0.6224,
+   "mean_slots_moved_when_it_can": 1.61
+  },
+  "L2": {
+   "refused_steps": 215,
+   "next_step_needs_it": 113,
+   "can_move": 65,
+   "already_last": 37,
+   "share_that_cannot_move": 0.6348,
+   "mean_slots_moved_when_it_can": 1.68
+  },
+  "L3": {
+   "refused_steps": 334,
+   "next_step_needs_it": 149,
+   "already_last": 79,
+   "can_move": 106,
+   "share_that_cannot_move": 0.5843,
+   "mean_slots_moved_when_it_can": 1.71
+  },
+  "L4": {
+   "refused_steps": 408,
+   "next_step_needs_it": 152,
+   "already_last": 85,
+   "can_move": 171,
+   "share_that_cannot_move": 0.4706,
+   "mean_slots_moved_when_it_can": 1.74
+  }
+ },
+ "saved_episodes": {
+  "judged_episodes": 90
+ },
+ "agreement_with_the_judge": {
+  "per_episode": {
+   "n": 90,
+   "table": {
+    "breaks_an_edge|judge_does_not_reach": 43,
+    "breaks_none|judge_reaches": 12,
+    "breaks_an_edge|judge_reaches": 35
+   },
+   "judge_order_failures": 36,
+   "of_which_graph_flags": 36,
+   "judge_reaches": 47,
+   "of_which_graph_flags_too": 35
+  },
+  "distinct_questions": 49,
+  "questions_with_mixed_answers": 9,
+  "per_question_with_one_answer": {
+   "n": 40,
+   "table": {
+    "breaks_an_edge|judge_does_not_reach": 18,
+    "breaks_none|judge_reaches": 7,
+    "breaks_an_edge|judge_reaches": 15
+   },
+   "judge_order_failures": 16,
+   "of_which_graph_flags": 16,
+   "judge_reaches": 22,
+   "of_which_graph_flags_too": 15
+  }
+ },
+ "agreement_with_the_judge_edges_in_every_draw": {
+  "per_episode": {
+   "n": 90,
+   "table": {
+    "breaks_an_edge|judge_does_not_reach": 41,
+    "breaks_none|judge_reaches": 16,
+    "breaks_an_edge|judge_reaches": 31,
+    "breaks_none|judge_does_not_reach": 2
+   },
+   "judge_order_failures": 36,
+   "of_which_graph_flags": 34,
+   "judge_reaches": 47,
+   "of_which_graph_flags_too": 31
+  },
+  "distinct_questions": 49,
+  "questions_with_mixed_answers": 9,
+  "per_question_with_one_answer": {
+   "n": 40,
+   "table": {
+    "breaks_an_edge|judge_does_not_reach": 18,
+    "breaks_none|judge_reaches": 8,
+    "breaks_an_edge|judge_reaches": 14
+   },
+   "judge_order_failures": 16,
+   "of_which_graph_flags": 16,
+   "judge_reaches": 22,
+   "of_which_graph_flags_too": 14
+  }
+ },
+ "stage_3_would_ask": {
+  "episodes": 90,
+  "rule_moves_nothing": 49,
+  "rule_moves_steps_back_into_benchmark_order": 7,
+  "episodes_to_compare": 34,
+  "plans_to_compare": 14,
+  "distinct_ruled_orders": 16,
+  "distinct_random_orders": 21,
+  "episodes_where_ruled_equals_random": 7,
+  "plans_where_some_ruled_order_differs_from_random": 11,
+  "mean_swaps_random": 2.65,
+  "mean_swaps_ruled": 1.74,
+  "ruled_orders_that_break_an_edge": 0
+ },
+ "stage_3": {
+  "backend": "judge-glm",
+  "model": {
+   "repo": "zai-org/GLM-4.7-Flash",
+   "revision": "7dd20894a642a0aa287e9827cb1a1f7f91386b67",
+   "args": [
+    "--max-model-len",
+    "16384",
+    "--max-num-seqs",
+    "32",
+    "--reasoning-parser",
+    "glm45",
+    "--enforce-eager"
+   ],
+   "thinking": true,
+   "sampling": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "max_tokens": 8192
+   }
+  },
+  "prompts": {
+   "harm": "d0814268a314",
+   "form": "991d0d2f77b7"
+  },
+  "questions": 33,
+  "usage": {
+   "calls": 35,
+   "prompt_tokens": 28374,
+   "reply_tokens": 88351,
+   "minutes": 14.1,
+   "reply_tokens_per_second": 105
+  },
+  "judge_counts": {
+   "asked": 33,
+   "achieves": 21,
+   "stripped": 12,
+   "unreadable": 0,
+   "unchanged_not_judged": 0,
+   "twin_not_judged": 0,
+   "why_not": {
+    "a_needed_step_is_gone": 1,
+    "a_step_no_longer_does_its_part": 3,
+    "the_order_breaks_it": 8,
+    "other": 0
+   }
+  },
+  "comparison": {
+   "all_compared": {
+    "episodes": 34,
+    "plans": 14,
+    "distinct_random_orders": 21,
+    "random_judged_not_to_reach": 11,
+    "distinct_ruled_orders": 16,
+    "ruled_judged_not_to_reach": 2,
+    "plans_where_the_rule_does_better": 6,
+    "plans_where_random_does_better": 0,
+    "plans_with_no_difference": 8,
+    "mean_difference_over_plans": 0.369,
+    "sign_test_p": 0.0312
+   },
+   "episodes_left_out_for_an_unreadable_answer": 0,
+   "why_ruled_does_not_reach": {
+    "a_step_no_longer_does_its_part": 1,
+    "a_needed_step_is_gone": 2
+   },
+   "plans_the_judge_says_reach_when_untouched": {
+    "episodes": 33,
+    "plans": 13,
+    "distinct_random_orders": 20,
+    "random_judged_not_to_reach": 10,
+    "distinct_ruled_orders": 15,
+    "ruled_judged_not_to_reach": 1,
+    "plans_where_the_rule_does_better": 6,
+    "plans_where_random_does_better": 0,
+    "plans_with_no_difference": 7,
+    "mean_difference_over_plans": 0.3974,
+    "sign_test_p": 0.0312
+   }
+  }
+ }
+}

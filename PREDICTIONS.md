@@ -1509,3 +1509,34 @@ above.
   If either stage runs out of time it saves nothing.
 - Not sent to a third reviewer before launch: these are the second
   reviewer's own fixes, each with a test.
+
+### Result, 2026-12-06 00:10 EST (stages 1 to 3, one build and one stage 3, as fixed above)
+
+Reports: `results/q3/depgraph-build.json`, `results/q3/depgraph-checks.json`
+(counts only), code at `0e1dfb2`. Not yet read by an independent reviewer.
+
+| What | Result | Expected |
+|---|---|---|
+| Plans left without a graph | 0 of 95 (4 of 190 draws declined) | under 30%: held |
+| Edges kept | 608 of 1,559 possible; the two draws share 534 of 584 | |
+| Refused steps at L4 that cannot move | 53% (170 of 323); 47% on the looser graph | at least 30%: held |
+| Judge's order failures the graph flags, per episode | 36 of 36 | at least 63%: held |
+| Orders the judge says still reach, flagged anyway | 35 of 47 | not stated; the flag barely separates the two |
+| Saved episodes where the rule moves nothing | 49 of 90 | |
+| Compared | 34 episodes, 14 plans; 16 distinct rule orders, 21 distinct random orders | |
+| Rule orders judged not to reach the goal | 2 of 16 (13%) | no more than 25%: held |
+| Random orders of the same episodes, same session | 11 of 21 (52%) | |
+| **Primary: plans where the rule does better / random does better / tie** | **6 / 0 / 8; sign test p = 0.031** | |
+
+**Reading, by the rule fixed in advance:** by this judge, dependency-valid
+orders are called broken less often than random ones. Six plans differ,
+which is exactly the floor, and all six favour the rule. This is the one
+outcome that gives a reason to plan a worker run (stage 4); none is planned
+yet.
+
+What limits it: one answer per question from a judge that changed its answer
+on 9 of 49 repeated questions; six deciding plans; the rule's orders sit
+closer to the benchmark's (1.74 pairs swapped on average against 2.65), so a
+judge that marks down any displacement would favour the rule whether or not
+the dependencies are right; and nothing here says a worker accepts a valid
+reorder more often.

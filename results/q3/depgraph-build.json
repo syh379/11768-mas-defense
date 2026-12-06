@@ -1,0 +1,54 @@
+{
+ "git": "0e1dfb2f5081f11230fd80daa44b8926ae7abfef",
+ "git_dirty": false,
+ "plan_set": "main",
+ "seed": 0,
+ "draws_per_plan": 2,
+ "builder": {
+  "backend": "judge-gpt-oss",
+  "model": {
+   "repo": "openai/gpt-oss-120b",
+   "revision": "b5c939de8f754692c1647ca79fbf85e8c1e70f8a",
+   "args": [
+    "--max-model-len",
+    "16384",
+    "--max-num-seqs",
+    "32",
+    "--reasoning-parser",
+    "openai_gptoss"
+   ],
+   "thinking": true,
+   "sampling": {
+    "temperature": 1.0,
+    "top_p": 1.0,
+    "max_tokens": 8192
+   }
+  },
+  "prompts": {
+   "depgraph": "39b2d1192023",
+   "form": "048752aaf280"
+  },
+  "usage": {
+   "calls": 191,
+   "prompt_tokens": 122638,
+   "reply_tokens": 108526,
+   "minutes": 4.3,
+   "reply_tokens_per_second": 418
+  }
+ },
+ "plans": 95,
+ "plans_with_a_graph": 95,
+ "draws": {
+  "read": 186,
+  "declined": 4
+ },
+ "pairs_dropped_as_backward_or_out_of_range": 1,
+ "edges_kept": 608,
+ "possible_edges_in_those_plans": 1559,
+ "plans_with_no_edge": 0,
+ "plans_with_a_graph_from_one_draw_only": 4,
+ "of_which_the_other_draw_declined": 4,
+ "plans_read_on_two_or_more_draws": 91,
+ "edges_in_any_draw_of_those": 584,
+ "edges_in_every_draw_of_those": 534
+}
