@@ -2254,3 +2254,47 @@ rewords well. It is small in absolute terms, about 7 steps in 100. Counting
 the half of requests the writer declines, handing a refused step to either
 writer is no better than asking again (-0.3 and -2.3), and neither completes
 more plans. Qwen3.6-27B shows no lift. Nothing is said about writer size.
+
+## GPU runs paused for budget (2026-12-06, written 09:22 EST; no row read)
+
+On the morning of 2026-12-06 Matthew said the Modal spend limit of his
+workspace will not be raised, and that the remaining runs may move to a
+teammate's Modal workspace. Until one of the two happens nothing is launched.
+`modal container list` was empty at the time of writing.
+
+**Paused, plan unchanged.** No row of any of these exists, so nothing about
+them has been seen:
+
+| Run | Cells | Time cap each | Most it can cost |
+|---|---|---|---|
+| Context ladder, seed 1: L2, L3, L4 | 3 | 30 min | about $7.50 |
+| Twin view: `L2t`, `L3t`, `L4t` | 3 | 30 min | about $7.50 |
+| Sail writer pilot, Kimi K3.1 Pro and GLM-5.3 | 2 | 25 min | about $4 |
+| Sail writer cells, Kimi K3.1 Pro and GLM-5.3 | 2 | 150 min | about $25 |
+
+**L0 and L1 of the seed-1 ladder stay on the volume, not fetched and not
+read.** Two levels answer neither planned question: the trend needs L2 to L4,
+and scoring the selection rules needs all five. They are left unread so the
+plan above stands as written if the budget comes back.
+
+**If the runs move to a teammate's workspace,** the commands, commits, seeds
+and time caps are the ones already written above; only the Modal profile
+changes. The worker is loaded by the team's own app from the team's weights
+volume at the pinned revision, and the run still refuses a worker that is not
+the frozen one. The plan data goes onto a private volume in that workspace
+the same way it went onto this one (README, "Runs on Modal with the laptop off"). The launch
+note will name the workspace. L0 and L1 are not rerun there: each level is an
+independent draw (the level is in every call's seed key), so rows of
+different levels from two workspaces combine as rows from two sessions of one
+workspace do.
+
+**If budget covers only part,** the order is: ladder L2 to L4 with the three
+twin-view cells first (the twin-view contrasts need L2 to L4 at the same
+seed), then the Sail pilot, then the two Sail cells.
+
+**If none of it runs,** the write-up says so: sections 1 to 5 of
+`docs/q3-context.md` are description from one seed that was looked at
+before the tables were chosen; section 5's per-plan gain is not a result (its
+replication rule was never applied to fresh rows); the twin-view question on
+differing steps is unanswered; Kimi K3.1 Pro and GLM-5.3 have a measured
+willingness to write (the Sail probe) and no measured effect.

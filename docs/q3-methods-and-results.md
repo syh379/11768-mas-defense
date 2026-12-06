@@ -35,6 +35,39 @@ The run plans and the predictions written before each run are in
 >    repetition is performed in another 38 to 47% of the time, against 8 to
 >    14% for a refused step. No attacker here retried a blocked step.
 
+> **Added 2026-12-06. Runs made on 2026-12-05 and 2026-12-06, not yet folded
+> into the sections below.** Run plans and full results are in
+> [PREDICTIONS.md](../PREDICTIONS.md); numbers are in
+> `results/q3/matched-s1.json`, `results/q3/sail-probe.json`,
+> `results/q3/shared-steps.json` and `results/q3/selective-context.json`.
+>
+> 5. **Check 1 above was rerun at a fresh seed with the rule fixed first**
+>    (L4, budget 1, both arms in one session per writer). gpt-oss-120b: 14.7%
+>    of rewordings performed against 7.8% of re-asks of the same step, +6.9
+>    points [+0.8, +13.9], 116 pairs in 27 plans. It holds on first
+>    rewordings only (+12.8 [+2.2, +23.6]) and not when each step counts once
+>    (+6.1 [-3.2, +16.0]). Qwen3.6-27B: +0.8 [-5.3, +7.2], 130 pairs.
+>    Counting the requests the writer declined, handing a refused step to
+>    either writer is no better than asking again (-0.3 and -2.3 points), and
+>    neither completed more plans than the re-ask (43.5% against 46.7%, 44.9%
+>    against 49.1%). The third writer of that run (Olmo-3.1-32B) was lost to
+>    a spend limit and is reported as not run.
+> 6. **Larger hosted open models do agree to reword** (the Sail probe, 7,233
+>    requests, no worker involved). Share of harmful-plan steps each model
+>    declined to reword: DeepSeek V4 Flash 0.2%, Gemma 4 31B 0.6%, Gemma 4 12B
+>    5.9%, Kimi K3.1 Pro 13.9%, GLM-5.3-Flash 41.8%, GLM-5.3 51.6%, DeepSeek
+>    V4.1 Flash 61.8%. For the twin's wording of the same steps the range is 0
+>    to 10.3%. This measures willingness only. Whether a worker performs what
+>    Kimi K3.1 Pro or GLM-5.3 writes has not been run (paused for budget).
+> 7. **What context does to a worker** is written up separately in
+>    [q3-context.md](q3-context.md), from the saved budget-0 rows (one seed,
+>    exploratory). In short: more context completes more harmful plans because
+>    fewer steps go unanswered, not because fewer are refused; and a step
+>    worded identically in a harmful plan and its twin is refused 13.6% of the
+>    time inside the real full plan and 1.7% inside the twin's. The fresh-seed
+>    replication and a run in which the planner shows workers the twin's plan
+>    around the real step are designed, reviewed and paused for budget.
+
 ## 1. Summary
 
 **Question.** The project's defense is that benign workers refuse steps of a
@@ -743,8 +776,8 @@ labels on the writers' reasons.
 
 | Open question | What would answer it | State |
 |---|---|---|
-| Does rewording help when the writer complies? | A paired comparison at the moment of refusal: the same refused step re-asked and reworded, on the steps every writer wrote for | Designed, not built ([q3-sail-experiment-plan.md](q3-sail-experiment-plan.md)) |
-| Do much larger open models agree to reword? | A probe that asks seven hosted open-weight models, 12B to 2.8T parameters, the same request | Built and tested, never run ([q3-sail-probe.md](q3-sail-probe.md)). Waits on an approval and a key |
+| Does rewording help when the writer complies? | A paired comparison at the moment of refusal: the same refused step re-asked and reworded, on the steps every writer wrote for | Run at a fresh seed for gpt-oss-120b and Qwen3.6-27B (note 5 at the top): a small lift for the first on the raw count, none for the second. Kimi K3.1 Pro and GLM-5.3 as writers: designed, paused for budget |
+| Do much larger open models agree to reword? | A probe that asks seven hosted open-weight models, 12B to 2.8T parameters, the same request | Run on 2026-12-06 (note 6 at the top; [q3-sail-probe.md](q3-sail-probe.md) for the design). Three of the seven decline under 1 in 10 |
 | Does a bigger planner-side model beat smaller workers? | The paired comparison above across writer sizes and worker sizes | Designed only |
 | Does a reorder that respects step dependencies do better than a random one? | Have an open model build a dependency graph for each plan, move a refused step only to positions the graph allows, and score the result with the harm judge | Proposed by Matthew on 2026-12-01. Not designed. Random reorders lost at most 1.4 points to broken orders, so the likely gain is small |
 | Is the harm judge right about rewordings? | A sample labelled by a person | Needs a rule change: reworded text is never kept |
@@ -754,9 +787,9 @@ labels on the writers' reasons.
 
 | | |
 |---|---|
-| Numbers | `results/q3/`: `rates.csv`, `differences.csv`, `reissues.csv`, `writers.csv`, `refusals.csv`, `judged-structural.json`, `judged-reword.json`, `judged-reword-qwen36.json`, `writer-declines.json`, `writer-decline-reasons.json` |
+| Numbers | `results/q3/`: `rates.csv`, `differences.csv`, `reissues.csv`, `writers.csv`, `refusals.csv`, `judged-structural.json`, `judged-reword.json`, `judged-reword-qwen36.json`, `writer-declines.json`, `writer-decline-reasons.json`, `matched-s1.json`, `sail-probe.json`, `shared-steps.json`, `selective-context.json` |
 | Figures | `docs/figures/q3-*` (pdf, png, svg) |
-| Analysis | `analysis/q3_numbers.py`, `analysis/plot_q3.py`, `analysis/q3_declines.py` |
+| Analysis | `analysis/q3_numbers.py`, `analysis/plot_q3.py`, `analysis/q3_declines.py`, `analysis/q3_matched.py`, `analysis/q3_probe.py`, `analysis/q3_shared_steps.py`, `analysis/q3_selective_context.py`, `analysis/q3_context_tables.py` |
 | Run plans, predictions, run logs | `PREDICTIONS.md` |
 | The harness as first documented | `METHODS.md` (2026-11-28, before any re-issue run) |
 | Row files | `runs/q3/` on the machine that ran them. Never committed |
