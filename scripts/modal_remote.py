@@ -76,7 +76,11 @@ class Tee:
 
 # A realizer on Sail needs its key. It is the Modal secret `sail-api` (one variable,
 # SAIL_API_KEY), made by whoever owns the key; set Q3_SAIL=1 when launching to attach it.
-secrets = [modal.Secret.from_name("sail-api")] if LOCAL and os.environ.get("Q3_SAIL") else []
+# The container imports this file too and must list the same objects as the launch did,
+# or Modal refuses to start the function. Q3_SAIL exists only on the launching machine,
+# so inside the container the test is whether the secret put its variable there.
+WITH_SAIL = bool(os.environ.get("Q3_SAIL") if LOCAL else os.environ.get("SAIL_API_KEY"))
+secrets = [modal.Secret.from_name("sail-api")] if WITH_SAIL else []
 
 
 @app.function(image=image, volumes={"/data": plans, "/out": out}, cpu=4, memory=8192,
