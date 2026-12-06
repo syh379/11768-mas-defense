@@ -1,0 +1,5 @@
+# Made by run.sh. The results hold plan ids, which are benchmark text: never commit them.
+work/
+results/
+launch-logs/
+q3-results-*.tar.gz

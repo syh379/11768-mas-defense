@@ -25,6 +25,7 @@ case "$1 ${2:-}" in
   "secret list") [ "${FAKE_SECRET:-yes}" = yes ] && echo "sail-api" ;;
   "container list") echo "no containers" ;;
   "volume ls") [ -e "$FAKE_VOLUMES/$3$4" ] ;;
+  "volume put") mkdir -p "$(dirname "$FAKE_VOLUMES/$3$5")" && cp -R "$4" "$FAKE_VOLUMES/$3$5" ;;
   "volume get")
     if [ "$3" = --force ]; then
       cp -R "$FAKE_VOLUMES/$4$5" "$6"
@@ -320,3 +321,166 @@ def test_status_reads_each_log_and_does_not_lose_launches(folder):
     assert status.stdout.count("== pilot-") == 2
     assert "-> finished" in status.stdout and "ended without finishing" in status.stdout
     assert "Finished downloading" not in status.stdout
+
+
+class Checkout:
+    """A harness checkout as a teammate has it: run.sh in handoff/, COMMITS naming an earlier commit."""
+
+    def __init__(self, tmp: Path, code_ref: str):
+        self.tmp = tmp
+        # The code repo: the commit the runs use is one behind its checked-out branch.
+        self.code = tmp / "code repo"
+        (self.code / "src").mkdir(parents=True)
+        (self.code / "src" / "a.py").write_text("a = 1\n")
+        git(self.code, "init", "-q")
+        git(self.code, "add", "-A")
+        git(self.code, "commit", "-q", "-m", "the commit the runs use")
+        self.code_commit = git(self.code, "rev-parse", "HEAD")
+        if code_ref:
+            git(self.code, "update-ref", code_ref, self.code_commit)
+        (self.code / "src" / "a.py").write_text("a = 2\n")
+        git(self.code, "commit", "-q", "-am", "later work")
+        # The data repo.
+        self.data = tmp / "data repo"
+        (self.data / "data").mkdir(parents=True)
+        (self.data / "data" / "accepted.json").write_text("[]\n")
+        git(self.data, "init", "-q")
+        git(self.data, "add", "-A")
+        git(self.data, "commit", "-q", "-m", "data")
+        # The harness: the pinned commit, then a later commit that adds COMMITS.
+        self.top = tmp / "q3 harness"
+        (self.top / "handoff").mkdir(parents=True)
+        (self.top / "scripts").mkdir()
+        shutil.copy(ROOT / "handoff" / "run.sh", self.top / "handoff" / "run.sh")
+        shutil.copy(ROOT / "handoff" / ".gitignore", self.top / "handoff" / ".gitignore")
+        (self.top / "scripts" / "modal_warm.py").write_text("print('weights: stand-in')\n")
+        (self.top / "scripts" / "modal_remote.py").write_text("# stand-in\n")
+        shutil.copy(ROOT / "scripts" / "pilot_check.py", self.top / "scripts" / "pilot_check.py")
+        git(self.top, "init", "-q")
+        git(self.top, "add", "-A")
+        git(self.top, "commit", "-q", "-m", "the commit the runs use")
+        self.q3_commit = git(self.top, "rev-parse", "HEAD")
+        (self.top / "handoff" / "COMMITS").write_text(
+            f"Q3_COMMIT={self.q3_commit}\nCODE_COMMIT={self.code_commit}\n"
+            f"DATA_COMMIT={git(self.data, 'rev-parse', 'HEAD')}\n")
+        git(self.top, "add", "-A")
+        git(self.top, "commit", "-q", "-m", "pin")
+        self.modal = tmp / "modal"
+        self.modal.write_text(FAKE_MODAL)
+        self.modal.chmod(0o755)
+        self.volumes = tmp / "volumes"
+        self.volumes.mkdir()
+        self.work = self.top / "handoff" / "work"
+
+    def run(self, *args, code_repo=True, cwd=None, **extra):
+        env = {**os.environ, "MODAL": str(self.modal), "PYTHON": sys.executable,
+               "FAKE_CALLS": str(self.tmp / "calls.txt"), "FAKE_VOLUMES": str(self.volumes),
+               "DATA_REPO": str(self.data)}
+        for name in ("ATTEMPT", "DRY", "YES", "MODAL_PROFILE", "CODE_REPO"):
+            env.pop(name, None)
+        if code_repo:
+            env["CODE_REPO"] = str(self.code) if code_repo is True else code_repo
+        env.update(extra)
+        return subprocess.run(["bash", str(self.top / "handoff" / "run.sh"), *args], cwd=cwd,
+                              capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
+
+    def launched(self):
+        calls = self.tmp / "calls.txt"
+        return [line for line in calls.read_text().splitlines() if line.startswith("run --detach")]
+
+
+@pytest.mark.parametrize("code_ref", ["refs/heads/q3-results", "refs/remotes/origin/q3-results",
+                                      "refs/heads/q3-frozen"])
+def test_setup_clones_the_pinned_commits_from_the_checkout(tmp_path, code_ref):
+    box = Checkout(tmp_path, code_ref)
+    done = box.run("setup")
+    assert done.returncode == 0, done.stderr
+    assert git(box.work / "q3", "rev-parse", "HEAD") == box.q3_commit      # not the checkout's HEAD
+    assert git(box.work / "code", "rev-parse", "HEAD") == box.code_commit  # not the code repo's HEAD
+    assert not (box.work / "q3" / "handoff" / "COMMITS").exists()
+    assert git(box.work / "q3", "status", "--porcelain") == ""
+    assert (box.volumes / "mas-defense-q3-data" / "data" / "accepted.json").is_file()
+    assert (box.volumes / "mas-defense-q3-data" / "q3-data-commit").read_text().strip() \
+        == git(box.data, "rev-parse", "HEAD")
+    assert "setup done" in done.stdout
+    # What run.sh makes is ignored by git, so results cannot be committed by accident.
+    (box.top / "handoff" / "results").mkdir()
+    (box.top / "handoff" / "results" / "launches.tsv").write_text("x\n")
+    (box.top / "handoff" / "q3-results-20260101T0000Z.tar.gz").write_text("x\n")
+    assert git(box.top, "status", "--porcelain") == ""
+    again = box.run("setup")                 # a second setup keeps the clones and the data
+    assert again.returncode == 0 and "already on the volume" in again.stdout
+
+
+def test_setup_says_how_to_get_a_code_commit_it_cannot_find(tmp_path):
+    box = Checkout(tmp_path, "")             # the commit is on no ref setup looks at
+    missing = box.run("setup")
+    assert missing.returncode != 0 and "fetch origin q3-results" in missing.stderr
+    assert not (box.work / "code").exists() and not (box.work / "code.partial").exists()
+    assert not (box.volumes / "mas-defense-q3-data").exists()   # nothing uploaded before the clones exist
+
+
+def test_setup_finds_the_code_commit_in_the_harness_checkout_itself(tmp_path):
+    box = Checkout(tmp_path, "refs/heads/q3-results")
+    git(box.top, "fetch", "-q", str(box.code), "refs/heads/q3-results:refs/remotes/origin/q3-results")
+    done = box.run("setup", code_repo=False)
+    assert done.returncode == 0, done.stderr
+    assert git(box.work / "code", "rev-parse", "HEAD") == box.code_commit
+
+
+def test_a_paid_step_does_not_start_without_a_typed_yes(folder):
+    asked = folder.run("pilot", YES="")
+    assert asked.returncode != 0 and "not started" in asked.stderr
+    assert folder.launches() == [] and folder.attempted() == []
+
+
+def test_setup_takes_a_relative_code_repo(tmp_path):
+    box = Checkout(tmp_path, "refs/heads/q3-results")
+    done = box.run("setup", code_repo="code repo", cwd=tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert git(box.work / "code", "rev-parse", "HEAD") == box.code_commit
+
+
+def test_setup_refuses_a_work_folder_that_is_not_a_clone(tmp_path):
+    box = Checkout(tmp_path, "refs/heads/q3-results")
+    (box.work / "code").mkdir(parents=True)
+    stuck = box.run("setup")
+    assert stuck.returncode != 0 and "is not a clone" in stuck.stderr
+
+
+def test_a_launch_records_the_script_commit_and_a_changed_script_is_refused(tmp_path):
+    box = Checkout(tmp_path, "refs/heads/q3-results")
+    assert box.run("setup").returncode == 0
+    first = box.run("pilot", "kimi", YES="1")
+    assert first.returncode == 0, first.stderr
+    row = (box.top / "handoff" / "results" / "launches.tsv").read_text().splitlines()[0].split("\t")
+    assert len(row) == 8 and row[4] == box.q3_commit and row[7] == git(box.top, "rev-parse", "HEAD")
+    assert row[7] != box.q3_commit           # the script is from the later commit, the run from the pin
+    log = (box.top / "handoff" / "launch-logs" / "pilot-kimi.log").read_text()
+    assert "args: --backend worker --plans dev-accepted" in log and "started run_q3.py" in log
+    with open(box.top / "handoff" / "run.sh", "a") as script:
+        script.write("# edited\n")
+    changed = box.run("pilot", "glm", YES="1")
+    assert changed.returncode != 0 and "run.sh or COMMITS differs" in changed.stderr
+    assert len(box.launched()) == 1
+    assert "pilot-glm" not in (box.top / "handoff" / "results" / "attempted.txt").read_text()
+
+
+def test_extra_files_in_a_run_clone_are_seen_whatever_the_users_git_ignores(tmp_path):
+    box = Checkout(tmp_path, "refs/heads/q3-results")
+    assert box.run("setup").returncode == 0
+    ignore = tmp_path / "global-ignore"
+    ignore.write_text("stray.txt\n")
+    (box.work / "q3" / "stray.txt").write_text("x\n")
+    config = tmp_path / "gitconfig"
+    config.write_text(f"[core]\n\texcludesFile = {ignore}\n")
+    seen = box.run("pilot", "kimi", YES="1", GIT_CONFIG_GLOBAL=str(config))
+    assert seen.returncode != 0 and "extra files" in seen.stderr
+    assert not (tmp_path / "calls.txt").exists() or box.launched() == []
+
+
+def test_a_dry_run_does_not_say_started(folder):
+    dry = folder.run("pilot", DRY="1")
+    assert dry.returncode == 0, dry.stderr
+    assert "DRY: nothing was started" in dry.stdout and "started." not in dry.stdout
+    assert folder.launches() == [] and folder.attempted() == []

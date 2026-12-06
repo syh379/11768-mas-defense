@@ -9,12 +9,22 @@ Matthew does the analysis.
 |---|---|
 | `README.md` | This file |
 | `run.sh` | The only script you run |
-| `q3-harness.bundle` | Matthew's Q3 harness, as a git bundle at the exact commit |
-| `code.bundle` | The team code repo at the commit every Q3 run uses (it is 3 commits past `q2-knows-vs-does` and is not on GitHub) |
-| `COMMITS` | The three commits `run.sh` checks: harness, code, data |
+| `COMMITS` | The three commits the runs are made from: harness, code, data. `run.sh` checks them |
+| `AGENTS.md` | The same steps for an AI coding agent, with what it must not do |
 
-The plan data is **not** in this folder. It comes from your own checkout of
-the team's private data repo.
+The folder is `handoff/` on the branch `q3-harness` of the team's code
+repository on GitHub (`syh379/11768-mas-defense`). That branch is Matthew's Q3
+harness; it shares no history with `main`. The team code the runs use is one
+commit on the branch `q3-results` of the same repository (`a38e9a5`, 3 commits
+past `q2-knows-vs-does`). A normal clone has both, and `setup` finds them.
+
+The plan data is **not** here. It comes from your own checkout of the team's
+private data repo.
+
+**If you use an AI coding agent** (Claude Code, Codex, Cursor or another),
+start it in this folder and have it read `AGENTS.md` before it runs anything.
+The results hold benchmark text that an AI tool must not read, and an agent
+that interrupts a launch blocks that session; `AGENTS.md` covers both.
 
 ## What it costs
 
@@ -129,7 +139,19 @@ You need:
 
 ## Steps
 
-Set these once per terminal. Paths are yours.
+**0. Get this folder.** Make a new clone of the harness branch, next to your
+other checkouts, and work from its `handoff/` folder. Do not use `--depth`.
+
+```bash
+git clone --branch q3-harness https://github.com/syh379/11768-mas-defense.git q3-harness
+```
+
+```bash
+cd q3-harness/handoff
+```
+
+Then set these once per terminal. Paths are yours. `CODE_REPO` is your usual
+checkout of the team's code repo, the one with the `.venv`.
 
 ```bash
 export CODE_REPO=/path/to/11768-mas-defense
@@ -143,7 +165,8 @@ export DATA_REPO=/path/to/11768-mas-defense-data
 ./run.sh check
 ```
 
-**2. Setup.** Makes clean clones from the two bundles, uploads the plan data
+**2. Setup.** Makes two clean clones in `handoff/work/`, at the harness and
+code commits in `COMMITS`, uploads the plan data
 to a private volume in your workspace (`mas-defense-q3-data`), and downloads
 the two models' weights with no GPU. The first time, the image build and the
 download can take 20 to 40 minutes. If the data repo is not at the commit in
@@ -182,8 +205,8 @@ of each log. When no container is running:
 ./run.sh fetch
 ```
 
-`fetch` prints one line per writer ending in `"verdict": "pass"`, `"fail"` or
-`"no evidence"`, with a note saying why. A pilot that ran out of its 25
+`fetch` prints one line per writer with `"verdict": "pass"`, `"fail"` or
+`"no evidence"`, and a note saying why. A pilot that ran out of its 25
 minutes can still pass: the rule is then read from its log.
 
 **6. Full sessions.** Starts a session for each writer whose pilot passed and
@@ -213,7 +236,8 @@ minutes at most. Your laptop can be off in the meantime.
 `fetch` applies the same 10% rule to each full session and prints the result.
 If a finished session shows `fail` or `no evidence`, tell Matthew. `pack`
 makes one `q3-results-....tar.gz` in this folder. Send it to Matthew
-privately.
+privately. Git ignores the archive and the `results/` folder; do not add them
+to a commit.
 
 **8. Check nothing is left running, and clean up.** `./run.sh status` must
 show no containers. Once Matthew confirms he has the archive, delete the plan
@@ -232,7 +256,8 @@ modal secret delete sail-api
 ```
 
 To see the exact commands a step would send to Modal without starting
-anything, put `DRY=1` in front: `DRY=1 ./run.sh pilot`.
+anything, put `DRY=1` in front: `DRY=1 ./run.sh pilot`. It ends with
+`DRY: nothing was started`.
 
 ### Optional: the context runs
 
@@ -251,7 +276,9 @@ Then `status`, `fetch` and `pack` as above.
 - **Do not open the row files** (`results/**/*.jsonl`) **in an AI tool, and do
   not post them anywhere.** They hold plan ids, which are benchmark text. The
   benchmark is evaluation-only and not to be redistributed. Send the archive
-  to Matthew directly.
+  to Matthew directly. Never commit or push `results/` or the archive.
+- **After `setup`, do not pull or switch branches in this clone** unless
+  Matthew says so. The runs are made from the commits in `COMMITS`.
 - **Do not change a command, a time limit, a seed or a model.** The runs were
   written down before they were made; a changed run cannot be used.
 - **Do not launch anything twice.** `run.sh` refuses, and a second launch
@@ -267,6 +294,12 @@ Then `status`, `fetch` and `pack` as above.
 |---|---|---|
 | `the data repo is at ...; the runs need ...` | Your data checkout is at a different commit | Run the `git checkout` it prints, then `setup` again |
 | `sail-api: MISSING` | The secret is not in this workspace | Create it (above) |
+| `this checkout does not hold harness commit ...` | The clone was made with `--depth`, or is on another branch | Clone again as in step 0 |
+| `code commit ... was not found` | Your clones do not have the branch `q3-results` yet | Run the `git fetch` the message prints, then `setup` again |
+| `the harness clone is at ..., not ...` | This clone was pulled or switched after `setup` | `git checkout` back to the commit you ran `setup` at. If Matthew asked you to pull a new `COMMITS`: remove the folder `handoff/work` and run `setup` again, on his word only |
+| `run.sh or COMMITS differs from the commit ...` | The script or `COMMITS` was edited | Run the `git checkout` the message prints; the launch commands must be the committed ones |
+| `... has uncommitted changes or extra files` | Something was added or changed inside `handoff/work/` | Remove what was added (`git -C handoff/work/q3 status` shows it), or ask Matthew |
+| `not started` | You did not type `yes` at the question | Nothing ran. Run the step again when ready |
 | `... did not start` | Modal refused the launch | The message shows the last lines; the full output is in `launch-logs/`. Nothing is running or billed, and the same command may be run again once the cause is fixed |
 | `... is already launched; skipping it` | That session was started before, from this folder or another copy of it | Nothing; it is not started twice |
 | `... was interrupted or ended oddly and may have started`, or `INTERRUPTED LAUNCH: ...` in `status` or `fetch` | A launch was cut short (Ctrl-C, a closed terminal, a dropped connection), so it cannot be told whether the session started | Do not launch it again. `./run.sh status`, then tell Matthew and send him the file the message names. He will say whether to relaunch it into a new folder |
