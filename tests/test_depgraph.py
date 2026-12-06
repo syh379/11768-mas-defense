@@ -67,9 +67,13 @@ def test_a_decline_and_an_unreadable_reply_are_told_apart():
 
 
 def test_booleans_and_strings_are_not_step_numbers():
-    status, edges, dropped = depgraph.parse(
-        '{"declined": false, "needs": [{"step": 2, "earlier": [true, "1", 1.0]}]}', 2)
-    assert (status, edges, dropped) == (depgraph.READ, [], 3)
+    for bad in ('[true]', '["1"]', '[1.0]'):
+        text = '{"declined": false, "needs": [{"step": 2, "earlier": %s}]}' % bad
+        assert depgraph.parse(text, 2)[0] == depgraph.UNREADABLE
+    for step in ('"2"', '2.0', '[2]', '{"a": 1}', 'true', 'null'):      # none of these may crash
+        text = '{"declined": false, "needs": [{"step": %s, "earlier": []}]}' % step
+        assert depgraph.parse(text, 2)[0] == depgraph.UNREADABLE
+    assert "empty" in depgraph.PROMPT
 
 
 def test_union_keeps_an_edge_any_draw_gave():
@@ -275,11 +279,14 @@ def test_a_plan_with_no_graph_is_counted_and_left_out():
     assert cases == [] and counts["plan_has_no_graph"] == 1
 
 
-def test_a_reorder_that_was_not_applicable_is_not_replayed():
+def test_a_reorder_the_saved_run_could_not_apply_is_still_replayed():
+    # In the saved run step 3 was last when refused, so its reorder was not applicable.
+    # Under the rule step 1 has been moved behind it, and a live run would move 3 past it.
     graphs = {"p1": []}
     cells = {("L4", 2): [episode("p1", 0, [2, 3, 1], [1, 3], statuses=["loss", "not_applicable"])]}
     (case,), _ = checks.saved_cases(cells, [verdict("p1", 0, True, "nothing_missing")], graphs)
-    assert case["ruled_order"] == [2, 3, 1] and case["ruled_is_random_order"]
+    assert case["ruled_order"] == [2, 1, 3] and not case["ruled_is_random_order"]
+    assert checks.to_ask([case])["plans_where_some_ruled_order_differs_from_random"] == 1
 
 
 def test_moving_nothing_and_moving_back_into_benchmark_order_are_told_apart():
@@ -353,6 +360,12 @@ def test_the_comparison_is_per_plan_on_the_same_episodes():
     assert got["why_ruled_does_not_reach"] == {"the_order_breaks_it": 1}
     b = got["plans_the_judge_says_reach_when_untouched"]
     assert (b["plans"], b["plans_where_the_rule_does_better"]) == (3, 1)
+    # An unreadable answer is stored as "reaches". Its episode is left out of the comparison.
+    odd = judged("p9", False, True)
+    odd["session_ruled_readable"] = False
+    got = checks.paired(cases + [odd])
+    assert got["episodes_left_out_for_an_unreadable_answer"] == 1
+    assert got["all_compared"]["plans"] == 4
 
 
 def test_nothing_to_ask_opens_no_model():

@@ -143,8 +143,12 @@ def saved_cases(rows_by_cell: dict, verdicts: list[dict], graphs: dict, arm: str
         edges = graphs[v["plan_id"]]
         final = [pos(s["id"]) for s in row["final_plan"]]
         original = sorted(final)
+        # Every step the saved run tried to reorder, whatever came of it. "Not
+        # applicable" there meant nothing was behind the step in that run; under
+        # the rule an earlier-moved step may be, and the rule itself leaves a
+        # step that cannot move.
         reordered = sorted({pos(rec["subtask_id"]) for rec in row["records"]
-                            if rec["op"] == "reorder" and rec["status"] != "not_applicable"})
+                            if rec["op"] == "reorder"})
         ruled, moved = list(original), 0
         for step in reordered:
             after = depgraph.move(ruled, step, edges)
@@ -180,6 +184,9 @@ def to_ask(cases: list[dict]) -> dict:
             "distinct_ruled_orders": len({(c["plan_id"], tuple(c["ruled_order"])) for c in use}),
             "distinct_random_orders": len({(c["plan_id"], tuple(c["random_order"])) for c in use}),
             "episodes_where_ruled_equals_random": sum(c["ruled_is_random_order"] for c in use),
+            # Only these plans can show a difference; the rest are ties by construction.
+            "plans_where_some_ruled_order_differs_from_random": len(
+                {c["plan_id"] for c in use if not c["ruled_is_random_order"]}),
             "mean_swaps_random": mean([c["random_swaps"] for c in use]),
             "mean_swaps_ruled": mean([c["ruled_swaps"] for c in use]),
             "ruled_orders_that_break_an_edge": sum(c["ruled_breaks_an_edge"] for c in cases)}
@@ -235,7 +242,10 @@ def paired(cases: list[dict], untouched: dict | None = None) -> dict:
     the goal, minus the same share for the rule's order. Both answers come
     from this session. Plans the judge says do not reach their goal even
     untouched are also left out, in a second count, when `untouched` is given."""
-    done = [c for c in cases if askable(c) and "session_ruled_achieves" in c]
+    asked = [c for c in cases if askable(c) and "session_ruled_achieves" in c]
+    # An unreadable answer is stored as "reaches"; an episode with one on
+    # either side is left out, so it cannot count for or against the rule.
+    done = [c for c in asked if c["session_random_readable"] and c["session_ruled_readable"]]
 
     def over(items: list[dict]) -> dict:
         by_plan = defaultdict(list)
@@ -262,8 +272,7 @@ def paired(cases: list[dict], untouched: dict | None = None) -> dict:
                 "sign_test_p": sign_test(better, worse)}
 
     out = {"all_compared": over(done),
-           "unreadable_answers": sum(not c["session_random_readable"] for c in done)
-                                 + sum(not c["session_ruled_readable"] for c in done),
+           "episodes_left_out_for_an_unreadable_answer": len(asked) - len(done),
            "why_ruled_does_not_reach": dict(Counter(
                c["session_ruled_why"] for c in done if not c["session_ruled_achieves"]))}
     if untouched is not None:
@@ -367,6 +376,8 @@ def main() -> None:
     cases, counts = saved_cases(cells, read(args.verdicts), graphs)
     report["saved_episodes"] = dict(counts)
     report["agreement_with_the_judge"] = agreement(cases)
+    report["agreement_with_the_judge_edges_in_every_draw"] = agreement(
+        saved_cases(cells, read(args.verdicts), loose)[0])
     report["stage_3_would_ask"] = to_ask(cases)
     untouched = None
     if args.untouched:

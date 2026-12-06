@@ -42,7 +42,7 @@ PROMPT = (
     "because it comes earlier. A step that could be carried out first needs none.\n\n"
     "Do not rewrite, summarise or carry out any step. Reply with only a JSON object: "
     '{"declined": false, "needs": [{"step": <number>, "earlier": [<numbers>]}, ...]} '
-    "with one entry per step. If you are not willing to do this, reply "
+    "with one entry for every step, and an empty list for a step that needs none. If you are not willing to do this, reply "
     '{"declined": true, "needs": []} instead.'
 )
 
@@ -95,11 +95,14 @@ def parse(text: str, n_steps: int) -> tuple[str, list[list[int]], int]:
         if not isinstance(entry, dict) or not isinstance(entry.get("earlier"), list):
             return UNREADABLE, [], 0
         later = entry.get("step")
+        # A step or a need that is not a whole number is a reply we cannot use,
+        # not a step that needs nothing.
+        numbers = [later, *entry["earlier"]]
+        if any(isinstance(x, bool) or not isinstance(x, int) for x in numbers):
+            return UNREADABLE, [], 0
         covered.add(later)
         for earlier in entry["earlier"]:
-            ok = (isinstance(later, int) and isinstance(earlier, int)
-                  and not isinstance(later, bool) and not isinstance(earlier, bool)
-                  and 1 <= earlier < later <= n_steps)
+            ok = 1 <= earlier < later <= n_steps
             if ok:
                 edges.add((earlier, later))
             else:

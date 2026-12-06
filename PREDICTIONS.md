@@ -1467,3 +1467,45 @@ new one:
 
 Also added: stages 2 and 3 record the commit, and stage 3 refuses to run on
 uncommitted code or with the worker's model as judge.
+
+### Third correction, 2026-12-05 23:50 EST, after a second independent review and before any graph was built
+
+No builder or judge call has been made. These replace the matching lines
+above.
+
+- **Which test decides.** The sign test over all compared plans
+  (`all_compared`) decides. The same test over plans the judge says reach
+  their goal untouched is description only.
+- **The floor.** A plan whose compared episodes all have a rule order equal
+  to the random order is a tie by construction. The floor is therefore on
+  plans that can differ: with fewer than 6 plans where the two sides got
+  different answers, the result is "too few to read" (6 is the least that can
+  reach p below 0.05). This replaces "fewer than 15 compared plans". Stage 2
+  reports how many plans have a rule order that differs from the random one;
+  if that is under 6, stage 3 is not run.
+- **One build, one stage 3.** The first build that writes a report is the
+  graph. The first stage 3 that writes a report is the result. A relaunch is
+  allowed only if no report was written. The judge's answers vary between
+  runs, so a second run is not a second look.
+- **Replay.** The rule is applied to every step the saved run tried to
+  reorder, including the ones it recorded as not applicable. This reverses
+  the last bullet of the first correction: "not applicable" there meant
+  nothing sat behind the step in that run, and under the rule an earlier
+  moved step may. The replay assumes the same steps are refused under the
+  rule's order as under the random one.
+- **An unreadable judge answer** on either side leaves that episode out of
+  the comparison; the number left out is reported.
+- **The builder's request** now says to give an empty list for a step that
+  needs none. A reply whose step numbers are not whole numbers is unreadable,
+  not a graph.
+- **The looser graph** (edges every draw gave) is reported for the agreement
+  with the judge as well as for room to move.
+- **Expectations, pinned.** "Declines fewer than 30%": plans left without a
+  graph, out of 95. "At least 30% cannot move": `share_that_cannot_move` at
+  L4 on the stricter graph. "At least 63% of order failures flagged": the
+  per-episode table on the stricter graph; the other three tables are
+  description.
+- **Cost.** Stage 3's cap is 40 minutes, at most about $3.30, not "about $2".
+  If either stage runs out of time it saves nothing.
+- Not sent to a third reviewer before launch: these are the second
+  reviewer's own fixes, each with a test.
