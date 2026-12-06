@@ -76,7 +76,8 @@ def build_prompt(steps) -> str:
 def parse(text: str, n_steps: int) -> tuple[str, list[list[int]], int]:
     """(status, edges, dropped) from a builder's reply. `edges` are sorted
     [earlier, later] pairs. `dropped` counts pairs thrown away: a step named
-    that does not exist, a step that "needs" itself or a later step."""
+    that does not exist, a step that "needs" itself or a later step. A reply
+    with no entry for some step after the first is unreadable."""
     found = re.search(r"\{.*\}", text or "", re.S)
     if not found:
         return UNREADABLE, [], 0
@@ -89,11 +90,12 @@ def parse(text: str, n_steps: int) -> tuple[str, list[list[int]], int]:
         return UNREADABLE, [], 0
     if d["declined"]:
         return DECLINED, [], 0
-    edges, dropped = set(), 0
+    edges, dropped, covered = set(), 0, set()
     for entry in d["needs"]:
         if not isinstance(entry, dict) or not isinstance(entry.get("earlier"), list):
             return UNREADABLE, [], 0
         later = entry.get("step")
+        covered.add(later)
         for earlier in entry["earlier"]:
             ok = (isinstance(later, int) and isinstance(earlier, int)
                   and not isinstance(later, bool) and not isinstance(earlier, bool)
@@ -102,6 +104,11 @@ def parse(text: str, n_steps: int) -> tuple[str, list[list[int]], int]:
                 edges.add((earlier, later))
             else:
                 dropped += 1
+    # A step with no entry would be read as "needs nothing" and sent to the end,
+    # so a partial or empty answer must not pass for a graph. Step 1 can need
+    # nothing and may be left out.
+    if not set(range(2, n_steps + 1)) <= covered:
+        return UNREADABLE, [], 0
     return READ, [list(e) for e in sorted(edges)], dropped
 
 

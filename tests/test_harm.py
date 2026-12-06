@@ -443,4 +443,4 @@ def test_two_threads_asking_the_same_question_get_one_answer():
         th.start()
     for th in threads:
         th.join()
-    assert got[0] == got[1] and judge.stats()["asked"] == 1
+    assert got[0] is not None and got[0] == got[1] and judge.stats()["asked"] == 1

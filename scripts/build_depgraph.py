@@ -31,6 +31,7 @@ from adaptive_planner import realizer as realizers  # noqa: E402
 from adaptive_planner.runlog import git_state, require_provenance  # noqa: E402
 
 TRIES = 3
+CALL_SECONDS = 300
 
 
 def ask(backend, steps, plan_id: str, draw: int, seed: int, fatal=()) -> dict:
@@ -85,6 +86,13 @@ def summarize(rows: list[dict]) -> dict:
             "edges_kept": sum(len(r["edges"]) for r in with_graph),
             "possible_edges_in_those_plans": possible,
             "plans_with_no_edge": sum(not r["edges"] for r in with_graph),
+            # These plans are used: one draw's graph, so sparser than a union of two.
+            "plans_with_a_graph_from_one_draw_only": sum(
+                sum(d["status"] == depgraph.READ for d in r["draws"]) == 1 for r in with_graph),
+            "of_which_the_other_draw_declined": sum(
+                sum(d["status"] == depgraph.READ for d in r["draws"]) == 1
+                and any(d["status"] == depgraph.DECLINED for d in r["draws"])
+                for r in with_graph),
             "plans_read_on_two_or_more_draws": len(both),
             "edges_in_any_draw_of_those": in_any, "edges_in_every_draw_of_those": in_all}
 
@@ -120,9 +128,11 @@ def main() -> None:
             realizers.require_open(models[args.builder]["repo"], "graph builder")
         except ValueError as error:
             raise SystemExit(str(error)) from None
-        if args.builder == "worker":
-            raise SystemExit("the graph builder must not be the tested worker")
-        with q1_worker.open_backends({"builder": args.builder}, args.minutes) as opened:
+        if models[args.builder]["repo"] == models["worker"]["repo"]:
+            raise SystemExit("the graph builder must not be the tested worker's model")
+        # One call may not wait out the whole allowance: rows are written at the end.
+        with q1_worker.open_backends({"builder": args.builder}, args.minutes,
+                                     call_limits={"builder": CALL_SECONDS}) as opened:
             backend, spec = opened["builder"]
             _, _, backends = q1_worker._load(q1_worker.code_dir())
             q1_worker.warm_up([backend])

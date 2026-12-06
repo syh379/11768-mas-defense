@@ -1344,3 +1344,88 @@ graph (every step needs the one before it; no model called):
 - In stage 3 the rule is applied to the steps each saved episode reordered,
   in the order it reordered them, starting from the benchmark's order. A
   reorder the saved run recorded as not applicable is skipped.
+
+### Second correction, 2026-12-05 23:40 EST, after an independent review and before any graph was built
+
+A fresh reviewer went through the plan and the three scripts. No builder or
+judge call has been made. What changed, and what is now fixed in advance:
+
+**Stage 1**
+
+- A reply counts as a graph only if it has an entry for every step after the
+  first. Before, an empty or partial answer was read as "these steps need
+  nothing", which would have sent them to the end. Such a reply is now
+  unreadable and asked for again.
+- One call may take at most 300 seconds; the launch passes the same 30-minute
+  cap to the driver and the script (at most about $2.50).
+- A plan read on one draw and declined or unreadable on the other is used,
+  with that one draw's graph. Such plans are counted.
+
+**Stage 2**
+
+- "No allowed later position" (the 30% expectation) is defined:
+  `next_step_needs_it` over refused steps that are not already last, in plans
+  with a graph. Each step is tested alone against the benchmark's order, so
+  for episodes with several refusals it is an upper bound on what cannot
+  move.
+- Keeping an edge either draw gave makes the graph denser. That lowers the
+  share of steps that can move and raises how many of the judge's order
+  failures the graph flags, so both of those expectations are easier to meet
+  than they look. Stage 2 is therefore also reported with only the edges
+  every draw gave, and the flag rate among the judge's order failures is read
+  against the flag rate among orders the judge says still reach.
+- Stage 2 now says what stage 3 would ask before any money is spent.
+
+**Stage 3: the primary measure is replaced.** The old one compared the rule's
+orders, on the episodes where it moved something, with 23 of 49 random orders
+over all episodes, a figure from another session that cannot be rebuilt. The
+new one:
+
+- The rule is applied to the steps an episode reordered **in the benchmark's
+  order**, which is the order a run applies them in. The first version used
+  the order of the saved records, which is the order the moved steps were
+  issued again, and would have asked about orders no run produces.
+- Compared episodes: the rule moves at least one step and the result is not
+  the untouched plan. For these, the judge is asked in **one session, once
+  per distinct order**, about both the random order and the rule's order.
+- **Primary:** per plan, the share of its compared episodes whose random
+  order is judged not to reach the goal, minus the same share for the rule's
+  order. Reported: plans where the rule does better, plans where random does
+  better, ties, the mean difference, and a two-sided exact sign test over
+  plans. The same again leaving out plans the judge says do not reach their
+  goal even untouched.
+- **How it is read, fixed now.**
+  - Fewer than 15 compared plans: "too few to read", whatever the numbers.
+  - Sign test p below 0.05 with more plans favouring the rule: "by this
+    judge, dependency-valid orders are called broken less often than random
+    ones". Only this outcome is a reason to plan a worker run (stage 4).
+  - p below 0.05 the other way: "this rule's orders are called broken more
+    often".
+  - Otherwise: "not shown". With at most 27 plans behind the 90 saved
+    episodes and a judge that changed its answer on 9 of 49 repeated
+    questions, the reviewer's estimate is about a one-in-three chance of
+    detecting a drop from 47% to 25%. A "not shown" here is weak evidence
+    either way.
+  - The builder declining 30% of plans or more is reported, and the compared
+    plans are then described as the ones it agreed to read.
+- The expectation "valid orders are judged broken no more than 25% of the
+  time" stays as written and is read on the distinct rule orders of the
+  compared episodes.
+
+**Limits that stay, stated now**
+
+- Episodes where the rule moves nothing are left out of both sides. These
+  are the tightly ordered plans, so the comparison says nothing about them.
+- The saved judging covered only episodes that completed or where a reorder
+  was performed, which is a selection on what workers accepted of the random
+  order.
+- "Latest allowed slot" is not matched to "a random later slot". It moves an
+  unconstrained step to the very end, further than random does on average,
+  so every dependency the builder missed is broken with certainty. A null
+  result is about this rule, not about dependency-valid orders in general.
+  How far each side's orders are from the benchmark's (pairs of steps
+  swapped) is reported for both.
+- One answer per question. The judge's noise is not averaged out.
+
+Also added: stages 2 and 3 record the commit, and stage 3 refuses to run on
+uncommitted code or with the worker's model as judge.
