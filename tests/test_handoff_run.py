@@ -41,6 +41,21 @@ case "$1 ${2:-}" in
       started-then-failed) echo "started run_q3.py on Modal as fc-FAKE123; this command can end now"; exit 1 ;;
       *) echo "started run_q3.py on Modal as fc-FAKE123; this command can end now" ;;
     esac ;;
+  "run "*remote_check.py)
+    # As a Modal upload does it: files travel, empty folders do not.
+    [ "${FAKE_CHECK:-ok}" = ok ] || { echo "remote check FAILED"; exit 1; }
+    for clone in "$Q3_CLONE" "$CODE_CLONE"; do
+      copy="$(mktemp -d)"
+      (cd "$clone" && find . -type f | while IFS= read -r f; do
+         mkdir -p "$copy/$(dirname "$f")" && cp "$f" "$copy/$f"; done)
+      head="$(git --git-dir="$copy/.git" rev-parse HEAD 2>/dev/null || echo unknown)"
+      rm -rf "$copy"
+      echo "remote check: a clone on Modal is at $head"
+      [ "$head" != unknown ] || { echo "remote check FAILED"; exit 1; }
+    done
+    echo "env-check Q3_SAIL=${Q3_SAIL:-unset}" >>"$FAKE_CALLS"
+    [ "${Q3_SAIL:-}" = 1 ] && echo "remote check: both Sail writers answered"
+    echo "remote check passed" ;;
   *) echo "modal stand-in" ;;
 esac
 """
@@ -84,6 +99,9 @@ class Folder:
             commits[name] = git(repo, "rev-parse", "HEAD")
         (self.home / "COMMITS").write_text(
             f"Q3_COMMIT={commits['q3']}\nCODE_COMMIT={commits['code']}\nDATA_COMMIT={'0' * 40}\n")
+        # What setup leaves once the clones have passed the check on Modal.
+        (self.home / "work" / "remote-check-ok").write_text(f"{commits['q3']} {commits['code']}\n")
+        (self.home / "work" / "remote-check-sail").write_text("")
         self.modal = tmp / "modal"
         self.modal.write_text(FAKE_MODAL)
         self.modal.chmod(0o755)
@@ -352,6 +370,7 @@ class Checkout:
         (self.top / "handoff").mkdir(parents=True)
         (self.top / "scripts").mkdir()
         shutil.copy(ROOT / "handoff" / "run.sh", self.top / "handoff" / "run.sh")
+        shutil.copy(ROOT / "handoff" / "remote_check.py", self.top / "handoff" / "remote_check.py")
         shutil.copy(ROOT / "handoff" / ".gitignore", self.top / "handoff" / ".gitignore")
         (self.top / "scripts" / "modal_warm.py").write_text("print('weights: stand-in')\n")
         (self.top / "scripts" / "modal_remote.py").write_text("# stand-in\n")
@@ -402,7 +421,7 @@ def test_setup_clones_the_pinned_commits_from_the_checkout(tmp_path, code_ref):
     assert (box.volumes / "mas-defense-q3-data" / "data" / "accepted.json").is_file()
     assert (box.volumes / "mas-defense-q3-data" / "q3-data-commit").read_text().strip() \
         == git(box.data, "rev-parse", "HEAD")
-    assert "setup done" in done.stdout
+    assert "setup done" in done.stdout and "remote check passed" in done.stdout
     # What run.sh makes is ignored by git, so results cannot be committed by accident.
     (box.top / "handoff" / "results").mkdir()
     (box.top / "handoff" / "results" / "launches.tsv").write_text("x\n")
@@ -461,7 +480,7 @@ def test_a_launch_records_the_script_commit_and_a_changed_script_is_refused(tmp_
     with open(box.top / "handoff" / "run.sh", "a") as script:
         script.write("# edited\n")
     changed = box.run("pilot", "glm", YES="1")
-    assert changed.returncode != 0 and "run.sh or COMMITS differs" in changed.stderr
+    assert changed.returncode != 0 and "run.sh, COMMITS or remote_check.py differs" in changed.stderr
     assert len(box.launched()) == 1
     assert "pilot-glm" not in (box.top / "handoff" / "results" / "attempted.txt").read_text()
 
@@ -484,3 +503,100 @@ def test_a_dry_run_does_not_say_started(folder):
     assert dry.returncode == 0, dry.stderr
     assert "DRY: nothing was started" in dry.stdout and "started." not in dry.stdout
     assert folder.launches() == [] and folder.attempted() == []
+
+
+def files_only_copy(clone: Path, to: Path) -> Path:
+    """The clone as a Modal upload delivers it: every file, no empty folder."""
+    for file in clone.rglob("*"):
+        if file.is_file():
+            (to / file.relative_to(clone)).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(file, to / file.relative_to(clone))
+    return to
+
+
+def test_the_run_clones_are_still_git_checkouts_after_an_upload_drops_empty_folders(tmp_path):
+    box = Checkout(tmp_path, "refs/heads/q3-results")
+    assert box.run("setup").returncode == 0
+    for name, commit in (("q3", box.q3_commit), ("code", box.code_commit)):
+        sent = files_only_copy(box.work / name, tmp_path / f"sent-{name}")
+        seen = subprocess.run(["git", f"--git-dir={sent / '.git'}", f"--work-tree={sent}",
+                               "rev-parse", "HEAD"], capture_output=True, text=True)
+        assert seen.stdout.strip() == commit, seen.stderr
+        state = subprocess.run(["git", f"--git-dir={sent / '.git'}", f"--work-tree={sent}",
+                                "status", "--porcelain"], capture_output=True, text=True)
+        assert state.returncode == 0 and state.stdout.strip() == ""
+
+
+def test_setup_repairs_clones_made_before_the_fix_and_no_launch_goes_out_before_it(tmp_path):
+    box = Checkout(tmp_path, "refs/heads/q3-results")
+    assert box.run("setup").returncode == 0
+    # The clones as the first version of setup left them: nothing under .git/refs, never checked.
+    for name in ("q3", "code"):
+        (box.work / name / ".git" / "refs" / "heads" / "pinned").unlink()
+        assert not [f for f in (box.work / name / ".git" / "refs").rglob("*") if f.is_file()]
+    (box.work / "remote-check-ok").unlink()
+    early = box.run("pilot", "kimi", YES="1")
+    assert early.returncode != 0 and "setup again" in early.stderr
+    assert not (tmp_path / "calls.txt").exists() or box.launched() == []
+    assert not (box.top / "handoff" / "results" / "attempted.txt").exists()
+    again = box.run("setup")
+    assert again.returncode == 0 and "remote check passed" in again.stdout, again.stderr
+    assert git(box.work / "q3", "status", "--porcelain") == ""
+    late = box.run("pilot", "kimi", YES="1")
+    assert late.returncode == 0, late.stderr
+    assert len(box.launched()) == 1
+
+
+def test_a_failed_check_on_modal_stops_setup_and_every_launch(tmp_path):
+    box = Checkout(tmp_path, "refs/heads/q3-results")
+    failed = box.run("setup", FAKE_CHECK="fail")
+    assert failed.returncode != 0 and "check on Modal did not pass" in failed.stderr
+    assert "setup done" not in failed.stdout and not (box.work / "remote-check-ok").exists()
+    refused = box.run("pilot", "kimi", YES="1")
+    assert refused.returncode != 0 and "setup again" in refused.stderr
+    assert box.launched() == []
+
+
+def test_a_check_passed_for_other_commits_does_not_count(folder):
+    (folder.home / "work" / "remote-check-ok").write_text(f"{'1' * 40} {'2' * 40}\n")
+    refused = folder.run("pilot", "kimi")
+    assert refused.returncode != 0 and "setup again" in refused.stderr
+    assert folder.launches() == [] and folder.attempted() == []
+
+
+def test_a_clone_that_lost_its_branch_file_after_the_check_is_not_launched(tmp_path):
+    box = Checkout(tmp_path, "refs/heads/q3-results")
+    assert box.run("setup").returncode == 0
+    for name in ("q3", "code"):            # as `git pack-refs` would leave it: refs/ holds no file
+        (box.work / name / ".git" / "refs" / "heads" / "pinned").unlink()
+    assert (box.work / "remote-check-ok").exists()
+    refused = box.run("pilot", "kimi", YES="1")
+    assert refused.returncode != 0 and "setup again" in refused.stderr
+    assert box.launched() == []
+
+
+def test_no_sail_session_before_the_writers_answered_from_inside_modal(tmp_path):
+    box = Checkout(tmp_path, "refs/heads/q3-results")
+    first = box.run("setup", FAKE_SECRET="no")          # the secret is made after setup
+    assert first.returncode == 0 and "run setup again before the pilot" in first.stdout
+    assert not (box.work / "remote-check-sail").exists()
+    early = box.run("pilot", "kimi", YES="1")
+    assert early.returncode != 0 and "have not answered from inside Modal" in early.stderr
+    assert box.launched() == []
+    context = box.run("context", "L2", YES="1")          # a session with no Sail writer may go
+    assert context.returncode == 0, context.stderr
+    assert box.run("setup").returncode == 0
+    assert (box.work / "remote-check-sail").exists()
+    late = box.run("pilot", "kimi", YES="1")
+    assert late.returncode == 0, late.stderr
+    calls = (tmp_path / "calls.txt").read_text().splitlines()
+    assert [c for c in calls if c.startswith("env-check")] == ["env-check Q3_SAIL=unset",
+                                                               "env-check Q3_SAIL=1"]
+
+
+def test_fetch_says_which_pilot_attempt_the_rule_was_read_from(folder):
+    folder.on_volume("writers-s1-pilot/kimi/run.log", ["remote: attempt 1 exit 1"])
+    folder.on_volume("writers-s1-pilot-r2/kimi/run.log", ["remote: attempt 1 exit 0"])
+    got = folder.run("fetch")
+    assert got.returncode == 0, got.stderr
+    assert "pilot writers-s1-pilot-r2/kimi (the newest attempt fetched):" in got.stdout

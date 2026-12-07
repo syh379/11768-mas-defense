@@ -3,7 +3,7 @@
 # Modal workspace. Read README.md first. Nothing here prints plan text.
 #
 #   ./run.sh check             what is in place and what is missing
-#   ./run.sh setup             clones, plan data onto a private volume, model weights
+#   ./run.sh setup             clones, plan data onto a private volume, a check on Modal, model weights
 #   ./run.sh warm              start both models once, so later sessions start fast
 #   ./run.sh pilot             two short sessions (25 minutes each at most)
 #   ./run.sh status            what is running, and the last lines of each log
@@ -117,16 +117,49 @@ clone_at() {  # clone_at <dir> <commit> <source repo> <ref>...: a new clone with
   return 1
 }
 
+# Modal uploads files, not empty folders. A clone made by clone_at has no file under
+# .git/refs, so it would arrive without that folder, git would not see a repository there,
+# and the run would refuse to start. A branch at the pinned commit keeps a file in it.
+keep_ref() {  # keep_ref <dir> <commit>
+  git -C "$1" update-ref refs/heads/pinned "$2" || die "could not write a branch in $1"
+}
+
+has_ref() { [ -n "$(find "$1/.git/refs" -type f 2>/dev/null | head -n 1)" ]; }
+
+# A run's startup, gone through inside a Modal container with the harness's own functions,
+# up to the point where models would open: both clones as the container sees them, the plan
+# data, the worker prompts, and one fixed message to each Sail writer when the secret is
+# there. On a CPU, for cents. No launch goes out before this has passed for the pinned commits.
+remote_check() {
+  local log="$WORK/remote-check.log" sail=""
+  rm -f "$WORK/remote-check-ok" "$WORK/remote-check-sail"
+  "$MODAL" secret list 2>/dev/null | grep -q 'sail-api' && sail=1
+  echo "remote check: going through a run's startup inside Modal, on a CPU (a few minutes the first time) ..."
+  if Q3_CLONE="$WORK/q3" CODE_CLONE="$WORK/code" Q3_SAIL="$sail" "$MODAL" run "$HERE/remote_check.py" \
+       --q3 "$Q3_COMMIT" --code "$CODE_COMMIT" >"$log" 2>&1 </dev/null \
+     && grep -q '^remote check passed' "$log"; then
+    grep '^remote check' "$log"
+    echo "$Q3_COMMIT $CODE_COMMIT" >"$WORK/remote-check-ok"
+    if grep -q '^remote check: both Sail writers answered' "$log"; then : >"$WORK/remote-check-sail"; fi
+  else
+    { grep '^remote check' "$log" || tail -n 12 "$log"; } >&2
+    die "the check on Modal did not pass (the lines above say where). Launch nothing; see README, If something goes wrong. The full output is in $log"
+  fi
+}
+
 clones_ready() {
   [ -d "$WORK/q3/.git" ] && [ -d "$WORK/code/.git" ] || die "run ./run.sh setup first"
   at_commit "$WORK/q3" "$Q3_COMMIT" "the harness clone"
   at_commit "$WORK/code" "$CODE_COMMIT" "the code clone"
+  has_ref "$WORK/q3" && has_ref "$WORK/code" \
+    && [ -f "$WORK/remote-check-ok" ] && [ "$(cat "$WORK/remote-check-ok")" = "$Q3_COMMIT $CODE_COMMIT" ] \
+    || die "the clones have not passed the check on Modal. Run ./run.sh setup again (quick when the data and weights are in place)."
 }
 
 unchanged() {  # the launch commands are in this script: a changed copy is not launched
   git -C "$HERE" rev-parse --git-dir >/dev/null 2>&1 || return 0
-  [ -z "$(git -C "$HERE" status --porcelain -- run.sh COMMITS)" ] \
-    || die "run.sh or COMMITS differs from the commit this checkout is at. Undo the change (git -C \"$HERE\" checkout -- run.sh COMMITS) before launching."
+  [ -z "$(git -C "$HERE" status --porcelain -- run.sh COMMITS remote_check.py)" ] \
+    || die "run.sh, COMMITS or remote_check.py differs from the commit this checkout is at. Undo the change (git -C \"$HERE\" checkout -- run.sh COMMITS remote_check.py) before launching."
 }
 
 confirm() {  # confirm <what> <most it can cost>
@@ -250,6 +283,8 @@ cmd_setup() {
   fi
   at_commit "$WORK/q3" "$Q3_COMMIT" "the harness clone"
   at_commit "$WORK/code" "$CODE_COMMIT" "the code clone"
+  keep_ref "$WORK/q3" "$Q3_COMMIT"
+  keep_ref "$WORK/code" "$CODE_COMMIT"
   echo "clones: ready in $WORK"
 
   local marker tmp
@@ -269,10 +304,12 @@ cmd_setup() {
     echo "plan data: uploaded"
   fi
 
+  remote_check
+
   echo "weights: downloading what is missing, on a CPU (a few minutes the first time) ..."
   MAS_DEFENSE_CODE="$WORK/code" "$PYTHON" "$WORK/q3/scripts/modal_warm.py" worker judge-glm
   "$MODAL" secret list 2>/dev/null | grep -q 'sail-api' \
-    || echo "NOTE: the secret sail-api is missing. Create it in the Modal dashboard before the pilot (README, Before you start, item 4)."
+    || echo "NOTE: the secret sail-api is missing. Create it in the Modal dashboard (README, Before you start, item 4) and run setup again before the pilot."
   echo "setup done"
 }
 
@@ -286,7 +323,9 @@ cmd_warm() {
 
 need_sail() {
   "$MODAL" secret list 2>/dev/null | grep -q 'sail-api' \
-    || die "the secret sail-api is missing. Create it yourself in the Modal dashboard (README, Before you start, item 4)."
+    || die "the secret sail-api is missing. Create it yourself in the Modal dashboard (README, Before you start, item 4), then run ./run.sh setup again."
+  [ -f "$WORK/remote-check-sail" ] \
+    || die "the Sail writers have not answered from inside Modal yet. Run ./run.sh setup again now that the secret sail-api is there."
 }
 
 cmd_pilot() {
@@ -413,6 +452,7 @@ cmd_fetch() {
   for name in kimi glm; do
     folder="$(pilot_folder "$name")"
     [ -d "$folder" ] || continue
+    echo "pilot ${folder#"$RESULTS"/} (the newest attempt fetched):"
     "$PYTHON" "$WORK/q3/scripts/pilot_check.py" "$folder" | tee -a "$RESULTS/rule-check.jsonl" || true
   done
   for suffix in "" -r2 -r3 -r4; do

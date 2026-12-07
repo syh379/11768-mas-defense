@@ -172,6 +172,20 @@ the two models' weights with no GPU. The first time, the image build and the
 download can take 20 to 40 minutes. If the data repo is not at the commit in
 `COMMITS`, it tells you the `git checkout` to run.
 
+Between the upload and the weights, `setup` also goes through a run's startup
+inside a Modal container, on a CPU (cents, a few minutes the first time), and
+prints `remote check passed`. It asks the harness's own startup code
+everything a run checks before it opens a model: that the container sees
+clean checkouts of the pinned commits (a clone can look right on your machine
+and still arrive on Modal changed), that the plan data and the frozen worker
+prompts are there, and that the pilot, the full sessions and the context
+sessions each get as far as opening models. It opens none, so no GPU starts.
+If the secret `sail-api` exists, it also sends each Sail writer the one fixed
+message a run sends first ("Reply with the single word: ready"); no plan text
+goes anywhere. No session can be launched until this check has passed, and no
+session with a Sail writer until both writers have answered. `setup` may be
+run again at any time; it keeps what is already in place.
+
 ```bash
 ./run.sh setup
 ```
@@ -297,7 +311,12 @@ Then `status`, `fetch` and `pack` as above.
 | `this checkout does not hold harness commit ...` | The clone was made with `--depth`, or is on another branch | Clone again as in step 0 |
 | `code commit ... was not found` | Your clones do not have the branch `q3-results` yet | Run the `git fetch` the message prints, then `setup` again |
 | `the harness clone is at ..., not ...` | This clone was pulled or switched after `setup` | `git checkout` back to the commit you ran `setup` at. If Matthew asked you to pull a new `COMMITS`: remove the folder `handoff/work` and run `setup` again, on his word only |
-| `run.sh or COMMITS differs from the commit ...` | The script or `COMMITS` was edited | Run the `git checkout` the message prints; the launch commands must be the committed ones |
+| `run.sh, COMMITS or remote_check.py differs from the commit ...` | One of those files was edited | Run the `git checkout` the message prints; the launch commands must be the committed ones |
+| `the clones have not passed the check on Modal` | `setup` has not been run since the clones were made or since this folder was updated | `./run.sh setup` again; it is quick when the data and weights are in place |
+| `the check on Modal did not pass` | A run would have stopped at startup. The `remote check:` lines above the message say where | Launch nothing. If the line is `sail:... did not answer (KeyRefused)`, the key in the secret `sail-api` is wrong: fix the secret in the Modal dashboard and run `setup` again. Anything else: send Matthew `handoff/work/remote-check.log` (commits, counts and the harness's own messages; no benchmark text) |
+| `the Sail writers have not answered from inside Modal yet` | The secret `sail-api` was made after `setup` ran | `./run.sh setup` again |
+| A session's log shows `has no git commit` | The clones were made by the first version of `setup`, which left them in a form Modal's upload breaks | Update this folder on Matthew's word (`git pull`), `./run.sh setup`, then the relaunch he names |
+| After a relaunch, `status` still shows the first attempt as `ended without finishing` | Every launch stays in the list. A relaunched session has `-r2` in its name | Nothing. Read the `-r2` lines; the first attempt's log was already sent |
 | `... has uncommitted changes or extra files` | Something was added or changed inside `handoff/work/` | Remove what was added (`git -C handoff/work/q3 status` shows it), or ask Matthew |
 | `not started` | You did not type `yes` at the question | Nothing ran. Run the step again when ready |
 | `... did not start` | Modal refused the launch | The message shows the last lines; the full output is in `launch-logs/`. Nothing is running or billed, and the same command may be run again once the cause is fixed |

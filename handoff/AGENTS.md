@@ -21,7 +21,7 @@ do not analyse, improve, speed up or debug the experiment.
 
    | You may read | You may not open, list, search or print |
    |---|---|
-   | `README.md`, `AGENTS.md`, `run.sh`, `COMMITS` | `results/**/*.jsonl` except `results/rule-check.jsonl` |
+   | `README.md`, `AGENTS.md`, `run.sh`, `COMMITS`, `remote_check.py`, `work/remote-check.log` | `results/**/*.jsonl` except `results/rule-check.jsonl` |
    | `results/rule-check.jsonl`, `results/launches.tsv`, `results/attempted.txt` | `results/**/report*.json`, `results/**/run*.log` |
    | files in `launch-logs/` | anything under `$DATA_REPO/data` |
    | what `./run.sh` prints | the contents of a `q3-results-*.tar.gz` |
@@ -36,11 +36,12 @@ do not analyse, improve, speed up or debug the experiment.
    Do not edit or delete `results/attempted.txt`, `results/launches.tsv`,
    `results/`, `work/` or `COMMITS` (README names one case where the operator
    removes `work/`, on Matthew's word); do not open or add files inside
-   `work/`; do not copy this folder and run from the copy; do not call `modal run` or the Python scripts yourself; do not set
-   `ATTEMPT`. A relaunch happens only when Matthew says so, through the
-   operator.
+   `work/`, except to read `work/remote-check.log`; do not copy this folder
+   and run from the copy; do not call `modal run` or the Python scripts
+   yourself; do not set `ATTEMPT` unless the operator tells you Matthew asked
+   for that relaunch, and then use exactly the command he gave.
 5. **Never change the experiment.** No edited command, time limit, seed, plan
-   set or model. Do not edit `run.sh`. After `setup`, do not `git pull` or
+   set or model. Do not edit `run.sh` or `remote_check.py`. After `setup`, do not `git pull` or
    switch branches unless Matthew says so.
 6. **Never take a model's place.** Do not write, fix or judge a paraphrase
    yourself, and do not swap in another model. The design allows only
@@ -100,7 +101,7 @@ data repo.
 | # | Command | Paid | Takes | Most it can cost | It worked when you see |
 |---|---|---|---|---|---|
 | 1 | `./run.sh check` | no | seconds | nothing | `sail-api: present`, and `data repo:` at the commit it needs |
-| 2 | `./run.sh setup` | no GPU | up to 40 min the first time | under $1 | `setup done` |
+| 2 | `./run.sh setup` | no GPU | up to 40 min the first time | under $1 | `remote check passed`, then `setup done` |
 | 3 | `./run.sh warm` | yes | up to 30 min | about $5 | `warm done; both GPUs are stopped` |
 | 4 | `./run.sh pilot` | yes | launch: a few minutes; sessions: up to 25 min | about $8 | `started.` |
 | 5 | `./run.sh status`, then `./run.sh fetch` | no | seconds | nothing | one line per writer with `"verdict"` |
@@ -113,6 +114,17 @@ Between the steps:
   secret in the Modal dashboard (README, "Before you start", item 4). If the
   `data repo:` line shows a commit other than the one it needs, tell the
   operator; `setup` prints the `git checkout` for them to run.
+- **After 2.** `setup` goes through a run's startup on a CPU inside Modal,
+  up to the point where models would open, and sends each Sail writer one
+  fixed message if the secret is there. If it prints `the check on Modal did
+  not pass`, stop: start no paid step, show the operator the `remote check:`
+  lines, and follow that row of README's table. `setup` may be run again
+  whenever `run.sh` asks for it; it starts no GPU.
+- **After a relaunch** (`ATTEMPT=2 ...`, only on Matthew's word): `status`
+  keeps listing the first attempt as `ended without finishing`. That is
+  expected and is not a new failure. Go by the lines whose name ends in
+  `-r2`, and check that `fetch` names the `-r2` folder above each pilot
+  verdict.
 - **After 4 and after 6.** Wait. Run `./run.sh status` at most every 10
   minutes. The sessions end by themselves; nothing you do makes them faster.
   Go on only when the container list in `status` shows no container of the

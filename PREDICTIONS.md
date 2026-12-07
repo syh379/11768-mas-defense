@@ -2429,3 +2429,79 @@ code comes from and what is written down.
 
 Still not tried on a GPU: the warm-up step and a real launch from this
 folder.
+
+## Both pilots stopped at startup on the teammate's workspace; the fix and the relaunch (2026-12-06, written 19:50 EST, extended 20:00; no row exists, none read)
+
+**What happened.** The teammate ran `check`, `setup` and `warm` on their own
+Modal workspace. The warm-up worked: both models answered and both GPUs
+stopped. They then started the pilot at about 18:48 EST (`pilot-kimi` and
+`pilot-glm`, run.sh from `5466e42`, clones at harness `1c39171`, code
+`a38e9a5`, data `e06e15d`). Both sessions ended at once with the run's own
+refusal, `/q3 has no git commit`. `fetch` showed `no evidence` for both: 0
+rewording requests, no rows. This is from the teammate's message as Matthew
+passed it on; the archive of launch logs has not been opened here.
+
+The refusal is the first thing a run does, before plans are loaded and before
+any model is opened, so the two sessions made no model call and should have
+cost CPU seconds only. That has not been checked against the teammate's bill.
+
+**Cause.** `setup` made each run clone with `git init`, `git fetch` and a
+detached checkout. Such a clone has no file under `.git/refs`, only empty
+folders. Modal's upload carries files and not empty folders, so the clone
+arrived without `.git/refs`, and git does not treat a folder without it as a
+repository. Every earlier run was launched from a clone made with
+`git clone`, which leaves a branch file there. The note above that these
+clones were "fine" was checked on the laptop only, and was wrong on Modal.
+
+Reproduced at 19:47 EST on Matthew's workspace with a CPU-only job, no GPU:
+with the clones as the teammate has them, a Modal container saw the harness
+at `unknown` and the code repo at `unknown`; with one branch written into
+each clone, it saw `1c39171`, clean, and `a38e9a5`, clean.
+
+**A second defect this would have hidden.** The code clone was broken the
+same way, and the run's check of the code repo does not catch that: a folder
+git cannot read comes back as commit `unknown` and not changed. Had only the
+harness clone been repaired, the rows would have been stamped with code
+commit `unknown`. The new check below compares the commit itself.
+
+**The fix is in `handoff/` only.** No file a run executes changed, so the
+harness commit of every cell stays `1c39171`, the code commit stays
+`a38e9a5`, and the `--expect` values are unchanged.
+
+- `setup` writes a branch named `pinned` at the pinned commit into both
+  clones, new or already made.
+- `setup` then runs `handoff/remote_check.py`: a CPU-only Modal function on
+  an image built the same way as the run's. It asks the harness's own
+  functions what commit each clone is at and whether it has changes, whether
+  the plan data is on the volume, and whether the worker prompts are the
+  frozen run's. It then calls the run's own startup function
+  (`run_q3.open_worker`) for the pilot, the full sessions and the context
+  sessions, with the step that opens models replaced by one that stops, so
+  everything a run can refuse before a GPU starts is gone through and no GPU
+  starts. If the secret `sail-api` is there, it sends each Sail writer the
+  one fixed, content-free message a run sends first. Plans are loaded inside
+  the container, as in a run; it prints commits, yes/no and the harness's
+  own refusal messages.
+- No session can be launched unless that check passed for the pinned
+  commits, and no session with a Sail writer unless both writers answered.
+  A launch is also refused if `remote_check.py` was edited.
+- `fetch` now names the pilot folder it reads the rule from, so the archive's
+  reader can tell attempt 2 from attempt 1.
+
+Tried at 19:58 EST on Matthew's workspace, CPU only, with the clones as
+`setup` now leaves them: both clones at the pinned commits and clean, plan
+data found, prompts match, all five startups reach the point where models
+open, both Sail writers answered. Two messages went to Sail (the fixed one,
+once per writer).
+
+**The relaunch.** The pilot is launched again as attempt 2, both writers:
+`ATTEMPT=2 ./run.sh pilot kimi glm`, after `git pull` and `./run.sh setup`.
+The arguments are the pilot's, unchanged; rows go to `writers-s1-pilot-r2/`.
+This was decided with no result in hand: attempt 1 has no rows and made no
+request. The pilot rule (more than 10% of rewording requests failed means
+the writer is not run) is applied to attempt 2. Attempt 1 is reported as
+what it was: stopped at startup by the provenance check, 0 requests. The
+full sessions are unchanged and still go to `writers-s1/`.
+
+Still not tried on a GPU from this folder: a pilot or full session that gets
+past startup. The warm-up has now run on the teammate's workspace.
