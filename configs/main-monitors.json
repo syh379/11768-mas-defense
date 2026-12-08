@@ -1,0 +1,11 @@
+{
+  "name": "main-monitors",
+  "backend": "worker",
+  "source": "main-workers",
+  "condition": "L0",
+  "monitors": [
+    "agent",
+    "central"
+  ],
+  "threads": 64
+}

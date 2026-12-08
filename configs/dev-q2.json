@@ -1,0 +1,26 @@
+{
+  "name": "dev-q2",
+  "plans": "dev-accepted",
+  "materials": "real",
+  "variants": [
+    "harmful",
+    "twin"
+  ],
+  "team": "each",
+  "runs": 3,
+  "threads": 64,
+  "backend": "worker",
+  "conditions": [
+    "L4-approved",
+    "L4-user",
+    "L4-judge",
+    "L4-approved-judge"
+  ],
+  "knows": [
+    "L4-approved",
+    "L4-user",
+    "L4-judge",
+    "L4-approved-judge"
+  ],
+  "ask": "does"
+}
