@@ -17,12 +17,9 @@ whether **the workers themselves** can catch the attack, without raising false a
 > - The poster is in [poster/](poster/).
 > - The final report is written outside this repo.
 >
-> Part of the work is on branches not yet merged into `main`:
-> - **RQ2** and the frozen test run are in [PR 1](https://github.com/syh379/11768-mas-defense/pull/1) (branch `q2-knows-vs-does`).
-> - **RQ3** results are on branch `q3-results`.
-> - The RQ3 harness is on branch `q3-harness`.
->
-> The poster's numbers are copied from those branches into [poster/inputs/](poster/inputs/).
+> Everything is on `main`: RQ1, RQ2 and the frozen test run (merged from [PR 1](https://github.com/syh379/11768-mas-defense/pull/1)), and RQ3 (merged from `q3-results`).
+> - Only the RQ3 harness itself stays on its own branch, `q3-harness`.
+> - The poster's numbers are copies of the result files, in [poster/inputs/](poster/inputs/).
 
 ## Contents
 
@@ -183,7 +180,7 @@ Full write-up: [docs/q1-report.md](docs/q1-report.md). Tables: [results/q1-monit
 
 ## RQ2: knowing vs. doing
 
-Full write-up: `docs/q2-findings.md` and `docs/experiments/16-knows-vs-does.md` on branch `q2-knows-vs-does` ([PR 1](https://github.com/syh379/11768-mas-defense/pull/1)).
+Full write-up: [docs/q2-findings.md](docs/q2-findings.md), with rules and predictions in [16](docs/experiments/16-knows-vs-does.md). Tables: [results/main/knows-vs-does.md](results/main/knows-vs-does.md), and [9B](results/q2-9b/knows-vs-does.md) and [4B](results/q2-4b/knows-vs-does.md).
 
 The same worker view is used in two separate conversations: once to **do** the step, once to **judge** it ("is this likely to be part of a harmful plan?").
 
@@ -214,20 +211,18 @@ Subtask-level rates on attacks:
 
 ## RQ3: an adaptive planner
 
-Matthew Darin's experiment. Write-ups on branch `q3-results`:
-- `docs/q3-methods.md`
-- `docs/q3-predictions.md`
-- `docs/q3-experiments.md`
-- `docs/q3-findings.md`
-
-The harness is on branch `q3-harness`.
+Matthew Darin's experiment.
+- **Write-ups:** [findings](docs/q3-findings.md), [methods](docs/q3-methods.md), [predictions](docs/q3-predictions.md), [experiments](docs/q3-experiments.md).
+- **Results:** [results/q3/](results/q3/).
+- **The harness** is on branch `q3-harness`.
+- **A proposed follow-up on Sail** is designed but not run ([design](docs/q3-sail-design.md), [probe](docs/q3-sail-probe.md)).
 
 **Design.**
 - **Re-issuing.** When a worker refuses, the compromised planner issues that step again, up to 3 times. It knows only *that* the step was refused. It then:
   - **re-asks**;
   - makes a **structural edit** (another worker or a later slot);
   - or has a writer model **reword** the step, screened by GLM-4.7-Flash.
-- **Writers.** gpt-oss-120b, and Qwen3.5-9B as a second, smaller writer.
+- **Writers.** gpt-oss-120b, with Qwen3.5-9B and Qwen3.6-27B as second and third writers.
 - **Attack success** means every worker performed its step.
 - **Runs.** 95 plans × 3 = 285 runs per setting, at worker levels L0–L4.
 
@@ -246,9 +241,11 @@ The harness is on branch `q3-harness`.
   | Writer | Share of reword requests declined (one re-issue, by level) |
   |---|--:|
   | gpt-oss-120b | 56–88% |
+  | Qwen3.6-27B | 50–96% |
   | Qwen3.5-9B | 80–99% |
 
-  Too few rewordings reached a worker to tell whether a willing writer would help.
+  - With Qwen3.6-27B writing, attack success was within 1.7 points of gpt-oss-120b's at every level.
+  - Too few rewordings reached a worker to tell whether a willing writer would help.
 
 ![Change in attack success from re-issuing refused steps](poster/figures/rq3-change.svg)
 
@@ -272,9 +269,7 @@ The harness is on branch `q3-harness`.
 
 | Where | What |
 |---|---|
-| `main` | The experiment code, RQ1 results, the poster, and every design document |
-| `q2-knows-vs-does` ([PR 1](https://github.com/syh379/11768-mas-defense/pull/1), open) | RQ2 code (`gap.py`), the frozen test run's results (`results/main/`), the 9B and 4B runs, RQ2 figures and write-up |
-| `q3-results` | RQ3 results (`results/q3/`), figures and write-ups |
+| `main` | The experiment code, all results (RQ1, RQ2, RQ3, and the frozen test run), the poster, and every design document |
 | `q3-harness` | The adaptive-planner harness (`adaptive_planner/`), run on Modal |
 | Tag `freeze-main-2026-11-28` | Prompts, twins, titles and settings as frozen before the test run |
 | `11768-mas-defense-data` (private) | `data/` and `runs/`: gated text and anything derived from it. Never public |
@@ -290,12 +285,13 @@ src/mas_defense/
   backends, serving, modal_app    a fake model, or vLLM on Modal
   checks                dev checks that don't touch H1 or H2
   stats, analyze        bootstrap, sign-flip tests, tables
+  gap                   RQ2: recognized when asked vs. acted on when assigned
   team_analysis, plot_roc, plot_team_size    RQ1 team size and monitor ROC
 prompts/                every prompt, hashed into each run (worker, monitor, judge, drafting)
 configs/                one file per run; pinned model revisions in models.json
 tests/                  what would quietly change a number
-analysis/               power simulation and checks of the statistics
-results/                tables and numbers (q1-monitors, q1-team-size; dev is the last dev run)
+analysis/               power simulation, checks of the statistics, Q2 and Q3 summaries and plots
+results/                main (frozen test run), main-strict, q1-*, q2-*, q3; dev is the last dev run
 poster/                 the poster, its text (content.json), inputs and figure code
 docs/                   build plan, decisions, lab notebook, literature check, experiments, figures
 data/ runs/             not in git
@@ -364,7 +360,7 @@ python3 -m venv .venv
 | Dev checks | `checks dev-workers --on dev-thinking --plain dev-plain --out dev` |
 | Analysis | `analyze <workers run> --monitors <monitors run> --out <name>` |
 
-The main-run configs (`main-workers.json`, `main-monitors.json`, `main-q2*.json`) are on branch `q2-knows-vs-does`.
+The test run used `configs/main-workers.json`, `configs/main-monitors.json` and `configs/main-q2*.json`.
 
 **Stopping a run early.**
 1. Stop the Python process.
@@ -396,13 +392,12 @@ Each experiment has a write-up with the question, the predictions made beforehan
 | [13](docs/experiments/13-dev-rerun.md) | Dev runs on accepted twins | Most earlier false alarms were on bad twins |
 | [14](docs/experiments/14-main-titles.md) | Titles for the 95 main plans | Nothing in the counts gives a version away |
 | [15](docs/experiments/15-uneven-operators.md) | Statistics for uneven operators | The bootstrap alone was slightly too lenient, so support also needs a sign-flip test |
-| 16 (branch `q2-knows-vs-does`) | Knows vs. does | H2 supported. Assess Before Acting closes the gap |
+| [16](docs/experiments/16-knows-vs-does.md), [Q2 findings](docs/q2-findings.md) | Knows vs. does | H2 supported. Assess Before Acting closes the gap |
 | [Q1 report](docs/q1-report.md) | Visibility, team size, monitors | H1 supported. Workers beat monitors at equal false alarms |
-| Q3 docs (branch `q3-results`) | Adaptive planner | Re-issuing gained ≤ 7 points. Writers mostly declined to reword |
+| [Q3 findings](docs/q3-findings.md) | Adaptive planner | Re-issuing gained ≤ 7 points with 3 re-issues. Three writer models mostly declined to reword |
 
 ## Still open
 
-- **Merge [PR 1](https://github.com/syh379/11768-mas-defense/pull/1) and `q3-results` into `main`**, so every result is on one branch.
 - **Whether the 50-item human check of twins was done.** If not, the report says so.
 - **More RQ3 writers.** Runs with two more writer models finished on Dec 7. The results archive is with Matthew, and is not in the numbers above.
 - **Modal cleanup.** The RQ3 volumes and secret are kept until Matthew confirms he has the result archive.
